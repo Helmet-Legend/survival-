@@ -39,6 +39,8 @@ export interface StockFormTarget {
   bagId?: string;
   /** Code-barres scanné : associé à la fiche créée, retiré du panier. */
   barcode?: string;
+  /** Ligne du plan d'achat d'où vient la fiche : cochée une fois enregistrée. */
+  purchaseId?: string;
 }
 
 /** Catégorie et message à afficher en arrivant sur les Stocks. */

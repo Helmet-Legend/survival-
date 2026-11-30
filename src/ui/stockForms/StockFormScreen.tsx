@@ -33,6 +33,7 @@ import { IconButton, Notice } from '../components/controls';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { CATEGORY_TITLES } from '../format';
 import { useNavigation, type StockFormTarget } from '../navigation';
+import { setPurchaseDone } from '../../plan/purchasePlan';
 import { linkBarcode, removeFromBasket } from '../../scanner/products';
 import { useSession } from '../session';
 import {
@@ -318,6 +319,14 @@ function StockForm(props: {
           await linkBarcode(db, code, item.id);
           await removeFromBasket(db, code);
         }
+      }
+      const purchaseId = props.target.purchaseId;
+      if (purchaseId !== undefined && !isEdit) {
+        // Achat du plan enregistré : la ligne est cochée, et le plan (mis à
+        // jour à son ouverture) décompte ce qui vient d'entrer en stock.
+        await setPurchaseDone(db, purchaseId, true);
+        navigation.open('purchases');
+        return;
       }
       back(`« ${name} » ${isEdit ? 'modifié' : 'enregistré'}.`);
     } catch (e) {

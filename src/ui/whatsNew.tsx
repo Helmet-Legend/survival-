@@ -28,6 +28,14 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 6,
+    title: 'Plan d’achat à jour tout seul',
+    items: [
+      'Le plan d’achat se recalcule à chaque ouverture : ce que vous avez ajouté au stock est décompté, vos coches et vos prix sont gardés.',
+      '« Ajouter au stock » depuis une ligne du plan : une fois l’article enregistré, la ligne est cochée et vous revenez au plan.',
+    ],
+  },
+  {
     id: 5,
     title: 'Arc, arbalète et armes blanches',
     items: [

@@ -2008,6 +2008,33 @@ describe('écrans', () => {
     ).toBeTruthy();
   });
 
+  it('coche l’achat enregistré depuis le plan et y ramène', async () => {
+    await openApp();
+    await fireEvent.press(screen.getByLabelText('Ouvrir Préparer'));
+    await fireEvent.press(
+      await screen.findByLabelText('Ouvrir le plan d’achats'),
+    );
+    await fireEvent.press(await screen.findByText('Créer le plan'));
+    await screen.findByText(/^Plan créé/);
+    const radioName = 'Radio à piles, Pour suivre les consignes des autorités.';
+    await fireEvent.press(
+      screen.getByLabelText('Ajouter au stock : Radio à piles'),
+    );
+    const qty = await screen.findByLabelText(/^Quantité/);
+    await fireEvent.changeText(qty, '1');
+    await fireEvent.press(screen.getByLabelText('Enregistrer le stock'));
+    // Retour au plan : la ligne est cochée.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: radioName }).props
+          .accessibilityState,
+      ).toEqual({ checked: true }),
+    );
+    expect(
+      screen.queryByLabelText('Ajouter au stock : Radio à piles'),
+    ).toBeNull();
+  });
+
   it('ajoute au plan d’achats les manques d’une crise simulée', async () => {
     await openApp();
     await fireEvent.press(screen.getByLabelText('Ouvrir Préparer'));
