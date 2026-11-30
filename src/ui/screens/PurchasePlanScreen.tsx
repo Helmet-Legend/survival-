@@ -70,10 +70,21 @@ export function PurchasePlanScreen() {
     message: string;
     tone: 'ok' | 'error';
   } | null>(null);
-  const { data, error, reload } = useLoader(async () => ({
-    plan: await loadPurchasePlan(db),
-    remindersOn: await loadRemindersEnabled(db),
-  }));
+  // À chaque ouverture, le plan se met à jour d'après le stock actuel :
+  // ce qui vient d'entrer en stock est décompté, coches et prix gardés.
+  const { data, error, reload } = useLoader(async () => {
+    const saved = await loadPurchasePlan(db);
+    let plan = saved;
+    if (saved !== null) {
+      try {
+        plan = await updatePurchasePlan(db, await stockInput());
+        await syncReminders(db, reminders);
+      } catch {
+        plan = saved;
+      }
+    }
+    return { plan, remindersOn: await loadRemindersEnabled(db) };
+  });
 
   const [budgetText, setBudgetText] = useState<string | null>(null);
 
@@ -382,6 +393,7 @@ export function PurchasePlanScreen() {
                           category: e.category!,
                           recordType: e.recordType,
                           prefill: e.prefill,
+                          purchaseId: e.id,
                         })
                 }
               />
@@ -392,9 +404,9 @@ export function PurchasePlanScreen() {
 
       <Panel title="Mettre à jour">
         <Text style={text.muted}>
-          Après des achats ou un changement du foyer : les manques sont
-          recalculés d’après le stock actuel, les achats cochés, les prix et les
-          ajouts du simulateur sont gardés.
+          Le plan se met à jour tout seul à chaque ouverture. Ce bouton refait
+          le calcul tout de suite (après un changement du foyer, par exemple) :
+          les achats cochés, les prix et les ajouts du simulateur sont gardés.
         </Text>
         <Button
           variant="primary"
