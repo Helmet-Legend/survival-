@@ -256,6 +256,9 @@ export const PROJECTILE_LABELS: Record<string, [string, string]> = {
 const PROJECTILE_HINT =
   'Compté sur la fiche de l’arme, sans calibre ni lot : rien à voir avec les munitions.';
 
+/** Fiche Énergie d'un panneau solaire. */
+export const IS_SOLAR = (v: Values) => v.subtype === 'solar';
+
 export const WATER_TREATED = (v: Values) =>
   v.treatment !== undefined &&
   v.treatment !== '' &&
@@ -772,7 +775,13 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
     subtitle: 'Nourriture, litière, soins et matériel de vos animaux.',
     icon: CATEGORY_ICONS.pets,
     color: CATEGORY_COLORS.pets,
-    units: [UNIT_OPTIONS.kg, UNIT_OPTIONS.g, UNIT_OPTIONS.package],
+    // Sacs de croquettes : « Nombre de sacs × poids du sac » (ex. 100 sacs
+    // de 12 kg), comme les contenants d'eau.
+    units: [
+      UNIT_OPTIONS.kg,
+      UNIT_OPTIONS.g,
+      { ...UNIT_OPTIONS.package, label: 'sac(s) / paquet(s)' },
+    ],
     fields: [
       {
         type: 'select',
@@ -791,7 +800,7 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
         type: 'measure',
         key: 'unitWeight',
         unitKey: 'unitWeightUnit',
-        label: 'Poids d’un paquet',
+        label: 'Poids d’un sac / paquet',
         icon: WeightIcon,
         units: options('unitWeightUnit', [o('g', 'g'), o('kg', 'kg')]),
         placeholder: 'Ex : 12',
@@ -982,6 +991,27 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
           o('other', 'Autre'),
         ]),
       },
+      {
+        type: 'select',
+        key: 'solarKind',
+        label: 'Panneau',
+        icon: EnergyIcon,
+        options: options('power.solarKind', [
+          o('portable', 'Portable (sac, camping)'),
+          o('home', 'Installation de la maison'),
+        ]),
+        visible: IS_SOLAR,
+      },
+      {
+        type: 'measure',
+        key: 'peakValue',
+        unitKey: 'peakUnit',
+        label: 'Puissance crête (par panneau ou installation)',
+        icon: EnergyIcon,
+        units: options('power.peakUnit', [o('W', 'W'), o('kWc', 'kWc')]),
+        placeholder: 'Ex : 100 W, ou 6 kWc pour une maison',
+        visible: IS_SOLAR,
+      },
       quantity,
       {
         type: 'select',
@@ -1015,8 +1045,19 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
         type: 'measure',
         key: 'capacityValue',
         unitKey: 'capacityUnit',
+        label: 'Batterie de stockage (facultatif)',
+        icon: BatteryIcon,
+        units: options('power.solarCapacityUnit', [o('Wh', 'Wh')]),
+        placeholder: 'Ex : 10 000 (pour 10 kWh)',
+        visible: IS_SOLAR,
+      },
+      {
+        type: 'measure',
+        key: 'capacityValue',
+        unitKey: 'capacityUnit',
         label: 'Capacité par unité (Wh, kg de gaz…)',
         icon: BatteryIcon,
+        visible: v => !IS_SOLAR(v),
         units: options('power.capacityUnit', [
           o('mAh', 'mAh'),
           o('Wh', 'Wh'),
@@ -1132,6 +1173,8 @@ export const ESSENTIAL: Record<ItemCategory, readonly string[]> = {
   power: [
     'name',
     'subtype',
+    'solarKind',
+    'peakValue',
     'quantity',
     'capacityValue',
     'fuelUse',
@@ -1175,6 +1218,12 @@ export const QUICK_PICKS: Record<ItemCategory, readonly QuickPick[]> = {
   hygiene: [],
   pets: [
     pick('Croquettes', { subtype: 'food', unit: 'kg' }),
+    pick('Sacs de croquettes', {
+      subtype: 'food',
+      unit: 'package',
+      unitWeight: '12',
+      unitWeightUnit: 'kg',
+    }),
     pick('Pâtée', { subtype: 'wet', unit: 'kg' }),
     pick('Litière', { subtype: 'litter', unit: 'kg' }),
   ],

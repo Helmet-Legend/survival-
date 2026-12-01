@@ -98,8 +98,11 @@ import { ReadinessScreen } from './screens/ReadinessScreen';
 import { CrisisScreen } from './screens/CrisisScreen';
 import { ScanScreen } from './screens/ScanScreen';
 import { EmergencyScreen, EmergencyView } from './screens/EmergencyScreen';
+import { loadLockDelay } from './lockDelay';
 import {
-  BACKGROUND_GRACE_MS,
+  getBackgroundGrace,
+  lockDelayLabel,
+  setBackgroundGrace,
   CALL_GRACE_MS,
   takeLeavingForCall,
 } from './callGrace';
@@ -278,6 +281,9 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
     sessionRef.current = session;
     loadRedLight(db)
       .then(setRedLightOn)
+      .catch(() => undefined);
+    loadLockDelay(db)
+      .then(setBackgroundGrace)
       .catch(() => undefined);
     setHelpSeen(null);
     setHelpReopened(null);
@@ -464,10 +470,15 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
       ) {
         return;
       }
-      // Appel ou SMS lancé depuis l'Urgence : 2 minutes ; sinon 40 secondes.
+      // Appel ou SMS lancé depuis l'Urgence : 2 minutes ; sinon le délai
+      // choisi dans les Réglages (40 secondes par défaut).
       const forCall = takeLeavingForCall();
-      const grace = forCall ? CALL_GRACE_MS : BACKGROUND_GRACE_MS;
-      const message = forCall ? CALL_MESSAGE : BACKGROUND_MESSAGE;
+      const grace = forCall ? CALL_GRACE_MS : getBackgroundGrace();
+      const message = forCall
+        ? CALL_MESSAGE
+        : `Coffre verrouillé : plus de ${lockDelayLabel(
+            grace,
+          )} hors de Fenrir.`;
       callAway.current = {
         since: Date.now(),
         grace,
@@ -741,8 +752,6 @@ const LOGO: ImageSourcePropType =
   typeof LOGO_FILE === 'string' ? { uri: LOGO_FILE } : LOGO_FILE;
 
 const CALL_MESSAGE = 'Coffre verrouillé : plus de 2 minutes hors de Fenrir.';
-const BACKGROUND_MESSAGE =
-  'Coffre verrouillé : plus de 40 secondes hors de Fenrir.';
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },

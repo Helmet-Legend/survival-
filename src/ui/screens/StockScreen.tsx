@@ -340,9 +340,7 @@ export function StockScreen() {
     setOpenBox(null);
   };
   // « Retour » : du sac à la liste des sacs, puis d'un dossier à « Tous ».
-  useBack(filter !== 'all', () =>
-    inBag ? setBagId(null) : showFilter('all'),
-  );
+  useBack(filter !== 'all', () => (inBag ? setBagId(null) : showFilter('all')));
   const showBox = (id: string) => {
     setFilter('boxes');
     setBagId(null);
@@ -987,14 +985,14 @@ export function StockScreen() {
                 {(isWatch ? data.items : sortItems(data.items, sort))
                   .slice(0, progressive.visible)
                   .map(item => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    open={expanded === item.id}
-                    detail={expanded === item.id ? data.detail : null}
-                    today={today}
-                    actions={rowActions}
-                  />
+                    <ItemRow
+                      key={item.id}
+                      item={item}
+                      open={expanded === item.id}
+                      detail={expanded === item.id ? data.detail : null}
+                      today={today}
+                      actions={rowActions}
+                    />
                   ))}
                 {progressive.rest > 0 ? (
                   <Button
@@ -1319,6 +1317,40 @@ function ItemDetail(props: {
     }
   };
 
+  // Correction d'un lot mal saisi (5000 L au lieu de 1000) : nouvelle valeur
+  // directe, sans retirer unité par unité.
+  const [fixing, setFixing] = useState<{
+    lotId: string;
+    text: string;
+    error?: string;
+  } | null>(null);
+  const fixLot = async (lotId: string) => {
+    if (fixing === null) {
+      return;
+    }
+    const exact = parseDecimal(fixing.text);
+    if (!Number.isFinite(exact) || exact < 0) {
+      setFixing({
+        ...fixing,
+        error: 'Saisissez une quantité, par exemple 1000.',
+      });
+      return;
+    }
+    try {
+      const lot = await repo.updateLot(lotId, { quantity: exact });
+      setFixing(null);
+      await props.onChanged({
+        message:
+          lot === null
+            ? 'Lot supprimé (quantité 0).'
+            : `Lot corrigé : ${formatNumber(lot.quantity)} ${unit}.`,
+        tone: 'ok',
+      });
+    } catch (e) {
+      setFixing({ ...fixing, error: errorMessage(e) });
+    }
+  };
+
   const removeLot = async (lotId: string, label: string) => {
     setConfirm(null);
     try {
@@ -1529,6 +1561,24 @@ function ItemDetail(props: {
               ) : null}
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={`Corriger la quantité du lot ${label}`}
+                hitSlop={8}
+                onPress={() => {
+                  setConfirm(null);
+                  setFixing({
+                    lotId: lot.id,
+                    text: String(lot.quantity).replace('.', ','),
+                  });
+                }}
+                style={({ pressed }) => [
+                  styles.lotDelete,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Pencil color={colors.textMuted} size={18} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={`Supprimer le lot ${label}`}
                 hitSlop={8}
                 onPress={() => setConfirm({ kind: 'lot', lotId: lot.id })}
@@ -1540,6 +1590,34 @@ function ItemDetail(props: {
                 <Trash2 color={colors.danger} size={18} />
               </Pressable>
             </View>
+            {fixing?.lotId === lot.id ? (
+              <View style={styles.fix}>
+                <Field
+                  label={`Quantité exacte de ce lot (${unit})`}
+                  keyboardType="decimal-pad"
+                  value={fixing.text}
+                  onChangeText={t => setFixing({ lotId: lot.id, text: t })}
+                  error={fixing.error}
+                  hint="Remplace la quantité de ce lot. 0 le supprime."
+                />
+                <View style={styles.row}>
+                  <Button
+                    compact
+                    variant="primary"
+                    label="Corriger"
+                    onPress={() => {
+                      void fixLot(lot.id);
+                    }}
+                  />
+                  <Button
+                    compact
+                    variant="ghost"
+                    label="Annuler"
+                    onPress={() => setFixing(null)}
+                  />
+                </View>
+              </View>
+            ) : null}
             {confirm?.kind === 'lot' && confirm.lotId === lot.id ? (
               <View style={styles.row}>
                 <Button
@@ -1750,6 +1828,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   inline: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
   lotDate: { textAlign: 'right' },
+  fix: { gap: space.s, paddingVertical: space.s },
   lotDelete: {
     width: 40,
     height: 40,

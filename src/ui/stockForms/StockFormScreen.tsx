@@ -10,10 +10,12 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Plus,
   Trash2,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Image,
   Pressable,
   ScrollView,
@@ -34,6 +36,7 @@ import { PhotoStrip } from '../components/PhotoStrip';
 import { CATEGORY_TITLES } from '../format';
 import { useNavigation, type StockFormTarget } from '../navigation';
 import { setPurchaseDone } from '../../plan/purchasePlan';
+import { clearFormDraft, saveFormDraft } from '../formDraft';
 import { linkBarcode, removeFromBasket } from '../../scanner/products';
 import { useSession } from '../session';
 import {
@@ -152,6 +155,10 @@ function StockForm(props: {
   const isEdit = props.item !== undefined || props.weapon !== undefined;
   // Retour dans le sac d'évacuation d'où vient la fiche, le cas échéant.
   const bagId = props.item?.bagId ?? props.target.bagId;
+  const leave = (message?: string) => {
+    clearFormDraft(db).catch(() => undefined);
+    back(message);
+  };
   const back = (message?: string) =>
     // Fiche ouverte depuis le scanner : y revenir pour la suite du panier.
     props.target.barcode !== undefined
@@ -160,7 +167,7 @@ function StockForm(props: {
           'stock',
           bagId ? { category: 'bags', bagId, message } : { category, message },
         );
-  const [values, setValues] = useState<Values>(() =>
+  const [initial] = useState<Values>(() =>
     props.item
       ? valuesFromItem(props.item)
       : props.weapon
@@ -170,6 +177,27 @@ function StockForm(props: {
           ...props.target.prefill,
         },
   );
+  const [values, setValues] = useState<Values>(
+    () => props.target.draftValues ?? initial,
+  );
+  // Sortie de l'application en pleine saisie : la fiche est gardée comme
+  // brouillon, reprise depuis l'accueil si le coffre se verrouille.
+  const draftRef = useRef({ values, initial, target: props.target });
+  draftRef.current = { values, initial, target: props.target };
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      const d = draftRef.current;
+      if (
+        next === 'background' &&
+        JSON.stringify(d.values) !== JSON.stringify(d.initial)
+      ) {
+        saveFormDraft(db, { target: d.target, values: d.values }).catch(
+          () => undefined,
+        );
+      }
+    });
+    return () => subscription.remove();
+  }, [db]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -272,7 +300,7 @@ function StockForm(props: {
       } else {
         return;
       }
-      back(`« ${name} » supprimé.`);
+      leave(`« ${name} » supprimé.`);
     } catch (e) {
       setFormError(
         `Suppression impossible : ${
@@ -282,9 +310,17 @@ function StockForm(props: {
     }
   };
 
-  const save = async () => {
+  // « Enregistrer et ajouter un autre » : saisie en série (stock alimentaire).
+  const canChain =
+    !isEdit &&
+    props.target.purchaseId === undefined &&
+    props.target.barcode === undefined;
+  const [chained, setChained] = useState<string | null>(null);
+
+  const save = async (again = false) => {
     setErrors({});
     setFormError(null);
+    setChained(null);
     setSaving(true);
     try {
       let name: string;
@@ -325,10 +361,22 @@ function StockForm(props: {
         // Achat du plan enregistré : la ligne est cochée, et le plan (mis à
         // jour à son ouverture) décompte ce qui vient d'entrer en stock.
         await setPurchaseDone(db, purchaseId, true);
+        await clearFormDraft(db).catch(() => undefined);
         navigation.open('purchases');
         return;
       }
-      back(`« ${name} » ${isEdit ? 'modifié' : 'enregistré'}.`);
+      if (again && canChain) {
+        await clearFormDraft(db).catch(() => undefined);
+        setValues({
+          ...initialValues(category, props.target.recordType),
+          ...(category === 'weapon' ? { recordType: values.recordType } : {}),
+        });
+        setPendingPhotos([]);
+        setSaving(false);
+        setChained(`« ${name} » enregistré. Fiche prête pour le suivant.`);
+        return;
+      }
+      leave(`« ${name} » ${isEdit ? 'modifié' : 'enregistré'}.`);
     } catch (e) {
       setSaving(false);
       if (e instanceof FormError) {
@@ -732,7 +780,7 @@ function StockForm(props: {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
-          <IconButton icon={ArrowLeft} label="Retour" onPress={() => back()} />
+          <IconButton icon={ArrowLeft} label="Retour" onPress={() => leave()} />
           <View style={styles.headerTitle}>
             <Text style={styles.brand}>{APP_NAME.toUpperCase()}</Text>
             <View
@@ -890,6 +938,29 @@ function StockForm(props: {
         ) : null}
 
         {medical ? null : photoButton}
+
+        {chained ? <Notice tone="ok" message={chained} /> : null}
+        {canChain ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enregistrer et ajouter un autre"
+            accessibilityState={{ disabled: saving, busy: saving }}
+            disabled={saving}
+            onPress={() => {
+              void save(true);
+            }}
+            style={({ pressed }) => [
+              styles.chain,
+              { borderColor: tint(color, '55') },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Plus color={color} size={20} />
+            <Text style={[text.body, { color }]}>
+              Enregistrer et ajouter un autre
+            </Text>
+          </Pressable>
+        ) : null}
 
         {isEdit ? (
           <Text style={text.subtle}>
@@ -1155,6 +1226,16 @@ function ContainerCalculator(props: {
 }
 
 const styles = StyleSheet.create({
+  chain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.s,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    borderStyle: 'dashed',
+  },
   fieldHintWarn: { color: colors.warning, fontWeight: '600' },
   addPet: {
     minHeight: sizes.touch,

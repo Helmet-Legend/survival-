@@ -93,6 +93,7 @@ import { useLoader } from '../useLoader';
 import { backupAge, getBackupStatus } from '../../backup/lastBackup';
 import { HelpBubble } from '../help';
 import { WhatsNewBubble } from '../whatsNew';
+import { DraftBanner } from '../formDraft';
 import {
   BATTERY_STATE,
   batteryTone,
@@ -211,6 +212,7 @@ export function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
+      <DraftBanner />
       <WhatsNewBubble />
       <HelpBubble id="home" />
       {/* Alerte en cours : en premier, rouge ou orange. */}

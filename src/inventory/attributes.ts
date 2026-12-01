@@ -92,6 +92,11 @@ export const PROJECTILE_KINDS: readonly ManualKind[] = [
 /** Armes manuelles à corde (puissance en livres, cordes de rechange). */
 export const STRING_KINDS: readonly ManualKind[] = ['bow', 'crossbow'];
 
+/** Panneau solaire : portable (sac, camping) ou installation de la maison. */
+export const SOLAR_KINDS = ['portable', 'home'] as const;
+/** Puissance crête d'un panneau : watts (portable) ou kilowatts-crête. */
+export const PEAK_UNITS = ['W', 'kWc'] as const;
+
 /** Usage d'un combustible (bois, gaz, carburant). */
 export const FUEL_USES = ['heating', 'cooking', 'lighting'] as const;
 
@@ -130,6 +135,10 @@ export interface ItemAttributes {
   // logement (chauffage) ou par personne (cuisson).
   fuelUse?: (typeof FUEL_USES)[number];
   dailyUse?: number;
+  // Solaire : nature et puissance crête (production, pas stockage).
+  solarKind?: (typeof SOLAR_KINDS)[number];
+  peakValue?: number;
+  peakUnit?: (typeof PEAK_UNITS)[number];
 }
 
 /** Champs d'une arme (table `weapons`). */
@@ -187,6 +196,9 @@ const ITEM_RULES: Record<keyof ItemAttributes, Rule> = {
   fuelUse: { kind: 'enum', values: FUEL_USES },
   dailyUse: { kind: 'number' },
   weightDims: { kind: 'text', max: 120 },
+  solarKind: { kind: 'enum', values: SOLAR_KINDS },
+  peakValue: { kind: 'number' },
+  peakUnit: { kind: 'enum', values: PEAK_UNITS },
 };
 
 const WEAPON_RULES: Record<keyof WeaponAttributes, Rule> = {
@@ -281,6 +293,9 @@ export function validateItemAttributes(
     (attrs.capacityUnit === undefined)
   ) {
     throw invalid('capacityValue', 'Indiquez la capacité et son unité');
+  }
+  if ((attrs.peakValue === undefined) !== (attrs.peakUnit === undefined)) {
+    throw invalid('peakValue', 'Indiquez la puissance et son unité');
   }
   return attrs;
 }

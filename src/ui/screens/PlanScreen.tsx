@@ -251,7 +251,21 @@ export function PlanScreen() {
           {simulated.limitingFactor === 'water' ? 'eau' : 'vivres'} limitante
           {simulated.limitingFactor === 'water' ? '' : 's'}).
         </Text>
-        {energy.days === null && energy.unknown.length === 0 ? (
+        {energy.solarPeakW > 0 ? (
+          <Text style={text.muted}>
+            Solaire ({solarPower(energy.solarPeakW)}) : environ{' '}
+            {kwh(energy.solarWinterWh)} par jour en hiver et{' '}
+            {kwh(energy.solarSummerWh)} en été, pour un besoin de{' '}
+            {kwh(energy.dailyNeed)} par jour.{' '}
+            {energy.solarWinterWh >= energy.dailyNeed
+              ? 'Même en hiver, la production couvre ce besoin de base.'
+              : 'En hiver, la production ne couvre pas tout ce besoin : la batterie et les autres réserves prennent le relais.'}{' '}
+            Estimation prudente pour la France, selon l’orientation et la météo.
+          </Text>
+        ) : null}
+        {energy.days === null &&
+        energy.unknown.length === 0 &&
+        energy.solarPeakW === 0 ? (
           <Text style={text.subtle}>
             Énergie : aucune capacité renseignée. Indiquez-la en Wh (ou en mAh
             pour une batterie externe) dans les fiches Énergie.
@@ -504,6 +518,20 @@ function RestockLine(props: {
       <Text style={[text.mono, styles.restockAmount]}>{props.amount}</Text>
     </View>
   );
+}
+
+/** « 6 kWc », « 100 W ». */
+function solarPower(watts: number): string {
+  return watts >= 1000
+    ? `${formatNumber(watts / 1000, 1)} kWc`
+    : `${formatNumber(watts, 0)} W`;
+}
+
+/** « 6 kWh », « 300 Wh ». */
+function kwh(wh: number): string {
+  return wh >= 1000
+    ? `${formatNumber(wh / 1000, 1)} kWh`
+    : `${formatNumber(wh, 0)} Wh`;
 }
 
 const styles = StyleSheet.create({

@@ -41,6 +41,8 @@ export interface StockFormTarget {
   barcode?: string;
   /** Ligne du plan d'achat d'où vient la fiche : cochée une fois enregistrée. */
   purchaseId?: string;
+  /** Saisie interrompue reprise depuis l'accueil (voir formDraft). */
+  draftValues?: Record<string, string>;
 }
 
 /** Catégorie et message à afficher en arrivant sur les Stocks. */
