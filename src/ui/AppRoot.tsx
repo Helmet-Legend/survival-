@@ -99,6 +99,7 @@ import { CrisisScreen } from './screens/CrisisScreen';
 import { ScanScreen } from './screens/ScanScreen';
 import { EmergencyScreen, EmergencyView } from './screens/EmergencyScreen';
 import { loadLockDelay } from './lockDelay';
+import { resetRecorder } from './trackRecorder';
 import {
   getBackgroundGrace,
   lockDelayLabel,
@@ -302,6 +303,8 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
   const lock = useCallback((message?: string) => {
     const session = sessionRef.current;
     sessionRef.current = null;
+    // Trajet en cours : ses points sont déjà dans le coffre.
+    resetRecorder();
     if (callAway.current !== null) {
       clearTimeout(callAway.current.timer);
       callAway.current = null;

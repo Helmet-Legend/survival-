@@ -28,6 +28,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 8,
+    title: 'Trajets et retour au départ',
+    items: [
+      'Position → Carte → « Enregistrer mon trajet » : votre marche se dessine sur la carte, sans réseau, et reste dans le coffre.',
+      '« Retour au départ » : une flèche et la distance, en ligne droite ou en suivant votre trajet à l’envers.',
+      '« Mes trajets » : réafficher un trajet, le partager en fichier GPX à votre foyer, en importer un. Cartes hors ligne jusqu’à 100 km (département).',
+    ],
+  },
+  {
     id: 7,
     title: 'Vos retours corrigés',
     items: [

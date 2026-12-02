@@ -48,10 +48,23 @@ import { colors, radius as corners, space, text, tint } from '../../theme';
 import { useLoader } from '../../useLoader';
 import { clearTileCache, OfflineMap, type MapView } from './OfflineMap';
 import { loadAllPoints } from './PointsView';
+import { TRACK_COLOR, TrackPanel } from './TrackPanel';
+import { useTrackRecorder } from '../../trackRecorder';
+import type { Track } from '../../../geo/tracks';
 
 /** Zoom affiché pour voir une zone de ce rayon en entier. */
 function zoomFor(radiusKm: number): number {
-  return radiusKm <= 2 ? 14 : radiusKm <= 5 ? 13 : radiusKm <= 10 ? 12 : 11;
+  return radiusKm <= 2
+    ? 14
+    : radiusKm <= 5
+    ? 13
+    : radiusKm <= 10
+    ? 12
+    : radiusKm <= 25
+    ? 11
+    : radiusKm <= 50
+    ? 10
+    : 9;
 }
 
 /** Vue de départ : ma position, sinon la première zone, sinon la France. */
@@ -111,6 +124,14 @@ export function MapPanel(props: {
     message: string;
   } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // Trajet : trace en cours, ou trajet choisi dans « Mes trajets ».
+  const recorder = useTrackRecorder();
+  const [shownTrack, setShownTrack] = useState<Track | null>(null);
+  const tracePoints = recorder.recording
+    ? recorder.points
+    : shownTrack?.points ?? [];
+  const mapHere =
+    recorder.recording && recorder.last ? recorder.last : props.here;
   const control = useRef<DownloadControl | null>(null);
   const [revision, setRevision] = useState(0);
   const refreshTiles = () => {
@@ -214,7 +235,13 @@ export function MapPanel(props: {
           view={view}
           onViewChange={setView}
           points={(data?.points ?? []).filter(p => !hidden.includes(p.type))}
-          here={props.here}
+          here={mapHere}
+          lines={
+            tracePoints.length > 1
+              ? [{ points: tracePoints, color: TRACK_COLOR }]
+              : []
+          }
+          start={tracePoints[0] ?? null}
           onPointPress={props.onPointPress}
           onLongPress={props.onLongPress}
           onLocate={() => {
@@ -282,6 +309,18 @@ export function MapPanel(props: {
           </View>
         ) : null}
       </View>
+      <TrackPanel
+        here={props.here}
+        locate={props.locate}
+        locating={props.locating}
+        shown={shownTrack}
+        onShow={track => {
+          setShownTrack(track);
+          if (track && track.points.length > 0) {
+            setView({ center: track.points[0], zoom: Math.max(view.zoom, 14) });
+          }
+        }}
+      />
       {help && !help.seen.has('mapPoints') && !placing ? (
         <View style={styles.tip}>
           <Text style={[text.body, styles.grow]}>{HELP_TIPS.mapPoints}</Text>
