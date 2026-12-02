@@ -156,6 +156,14 @@ export function itemFacts(item: InventoryItem, usable?: number): Fact[] {
     optionLabel(`${item.category}.storage`, a.storage),
   );
   push(facts, 'État', optionLabel(`${item.category}.condition`, a.condition));
+  push(facts, 'Panneau', optionLabel('power.solarKind', a.solarKind));
+  if (a.peakValue !== undefined && a.peakUnit !== undefined) {
+    push(
+      facts,
+      'Puissance crête',
+      `${formatNumber(a.peakValue)} ${a.peakUnit}`,
+    );
+  }
   if (a.capacityValue !== undefined && a.capacityUnit !== undefined) {
     push(
       facts,

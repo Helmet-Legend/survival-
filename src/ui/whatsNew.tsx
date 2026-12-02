@@ -28,6 +28,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 7,
+    title: 'Vos retours corrigés',
+    items: [
+      'Une fiche en cours de saisie n’est plus perdue si le coffre se verrouille : l’accueil propose de la reprendre. Délai de verrouillage réglable (40 s, 2 min, 5 min) dans Réglages.',
+      'Un lot mal saisi se corrige directement (crayon sur la ligne du lot), sans retirer unité par unité.',
+      'Solaire : puissance crête (W ou kWc), panneau portable ou installation de la maison, et production estimée par jour.',
+      'Croquettes en sacs (nombre de sacs × poids du sac) et « Enregistrer et ajouter un autre » pour saisir en série.',
+    ],
+  },
+  {
     id: 6,
     title: 'Plan d’achat à jour tout seul',
     items: [

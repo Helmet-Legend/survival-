@@ -2008,6 +2008,33 @@ describe('écrans', () => {
     ).toBeTruthy();
   });
 
+  it('corrige directement la quantité d’un lot mal saisi', async () => {
+    await openApp();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Eau' }));
+    await fireEvent.press(await screen.findByLabelText('Eau en bidons, 30 L'));
+    await fireEvent.press(
+      await screen.findByLabelText(
+        'Corriger la quantité du lot 30 L, non périssable',
+      ),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Quantité exacte de ce lot (L)'),
+      '12',
+    );
+    await fireEvent.press(screen.getByText('Corriger'));
+    expect(await screen.findByText('Lot corrigé : 12 L.')).toBeTruthy();
+  });
+
+  it('règle le délai de verrouillage dans les Réglages', async () => {
+    await openApp();
+    await fireEvent.press(await screen.findByLabelText('Réglages'));
+    await fireEvent.press(await screen.findByText('2 min'));
+    expect(
+      await screen.findByText(/se verrouille après 2 minutes hors/),
+    ).toBeTruthy();
+  });
+
   it('coche l’achat enregistré depuis le plan et y ramène', async () => {
     await openApp();
     await fireEvent.press(screen.getByLabelText('Ouvrir Préparer'));
@@ -3389,6 +3416,61 @@ describe('fiches par type de produit', () => {
     await fireEvent.press(await screen.findByLabelText('+ Ajouter un article'));
     await fireEvent.press(screen.getByLabelText(`Ajouter : ${title}`));
   }
+
+  it('garde la saisie interrompue par le verrouillage et la propose à l’accueil', async () => {
+    const emit = captureAppState();
+    await openForm('Nourriture');
+    await fireEvent.changeText(
+      screen.getByLabelText('Nom / Description, obligatoire'),
+      'Riz basmati',
+    );
+    const now = jest.spyOn(Date, 'now');
+    const start = 1_800_000_000_000;
+    now.mockReturnValue(start);
+    await emit('background');
+    now.mockReturnValue(start + 41_000);
+    await emit('active');
+    expect(
+      await screen.findByText(
+        'Coffre verrouillé : plus de 40 secondes hors de Fenrir.',
+      ),
+    ).toBeTruthy();
+    now.mockRestore();
+    await unlockWith(MASTER);
+    expect(
+      await screen.findByText(/^Saisie interrompue : « Riz basmati »/),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByText('Reprendre la saisie'));
+    expect(
+      (await screen.findByLabelText('Nom / Description, obligatoire')).props
+        .value,
+    ).toBe('Riz basmati');
+  });
+
+  it('enchaîne les saisies avec « Enregistrer et ajouter un autre »', async () => {
+    await openForm('Nourriture');
+    await fireEvent.press(
+      within(await screen.findByLabelText('Saisie rapide')).getByRole(
+        'button',
+        { name: 'Lentilles' },
+      ),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText('Quantité, obligatoire'),
+      '2',
+    );
+    await fireEvent.press(
+      screen.getByLabelText('Enregistrer et ajouter un autre'),
+    );
+    expect(
+      await screen.findByText(
+        '« Lentilles » enregistré. Fiche prête pour le suivant.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Nom / Description, obligatoire').props.value ?? '',
+    ).toBe('');
+  });
 
   it('remplit une fiche en quelques appuis avec la saisie rapide', async () => {
     await openForm('Nourriture');

@@ -26,6 +26,11 @@ export interface EnergyReport {
   storedWh: number;
   /** Énergie utilisable (Wh), après pertes. */
   usableWh: number;
+  /** Puissance crête solaire connue (W), 0 sans panneau renseigné. */
+  solarPeakW: number;
+  /** Production solaire estimée par jour (Wh), hiver et été. */
+  solarWinterWh: number;
+  solarSummerWh: number;
   /** Besoin quotidien du foyer (Wh). */
   dailyNeed: number;
   /** Jours entiers couverts, ou null si aucune capacité n'est connue. */
@@ -39,6 +44,22 @@ export interface EnergyReport {
 }
 
 const ELECTRIC = new Set(['battery', 'powerbank', 'solar', 'generator']);
+
+/**
+ * Production d'un kWc par jour en France (kWh), valeurs prudentes : un jour
+ * d'hiver couvert au nord, un beau jour d'été. Simple ordre de grandeur.
+ */
+export const SOLAR_WINTER_KWH_PER_KWC = 1;
+export const SOLAR_SUMMER_KWH_PER_KWC = 4.5;
+
+/** Puissance crête d'un panneau (W), ou null si non renseignée. */
+export function peakWatts(item: ItemSummary): number | null {
+  const value = item.attributes.peakValue;
+  if (value === undefined || !(value > 0)) {
+    return null;
+  }
+  return item.attributes.peakUnit === 'kWc' ? value * 1000 : value;
+}
 const FUELS = new Set(['fuel', 'gas', 'wood', 'candle']);
 
 /** Wh d'une unité d'article, ou null si la capacité n'est pas exploitable. */
@@ -64,6 +85,7 @@ export function computeEnergy(
   whPerPersonDay: number,
 ): EnergyReport {
   let storedWh = 0;
+  let solarPeakW = 0;
   let known = false;
   const unknown: string[] = [];
   const fuels: EnergyReport['fuels'] = [];
@@ -74,9 +96,17 @@ export function computeEnergy(
     }
     if (item.category === 'power' && item.subtype !== null) {
       if (ELECTRIC.has(item.subtype)) {
+        // Panneau solaire : il produit, il ne stocke pas ; seule une batterie
+        // renseignée (capacité en Wh) compte comme énergie stockée.
+        const peak = item.subtype === 'solar' ? peakWatts(item) : null;
+        if (peak !== null) {
+          solarPeakW += peak * item.usableQuantity;
+        }
         const wh = unitWh(item);
         if (wh === null) {
-          unknown.push(item.name);
+          if (peak === null) {
+            unknown.push(item.name);
+          }
         } else {
           storedWh += wh * item.usableQuantity;
           known = true;
@@ -98,6 +128,9 @@ export function computeEnergy(
   return {
     storedWh,
     usableWh,
+    solarPeakW,
+    solarWinterWh: (solarPeakW / 1000) * SOLAR_WINTER_KWH_PER_KWC * 1000,
+    solarSummerWh: (solarPeakW / 1000) * SOLAR_SUMMER_KWH_PER_KWC * 1000,
     dailyNeed,
     days: known ? Math.floor(usableWh / dailyNeed) : null,
     unknown,

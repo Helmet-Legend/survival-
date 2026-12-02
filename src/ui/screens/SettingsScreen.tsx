@@ -43,6 +43,8 @@ import { useSession } from '../session';
 import { colors, sizes, space, text } from '../theme';
 import { useHelp } from '../help';
 import { useLoader } from '../useLoader';
+import { LOCK_DELAYS, lockDelayLabel } from '../callGrace';
+import { loadLockDelay, saveLockDelay } from '../lockDelay';
 import { BackupPanel } from './BackupPanel';
 
 export function SettingsScreen(props: { onLock: () => void }) {
@@ -53,15 +55,29 @@ export function SettingsScreen(props: { onLock: () => void }) {
   const navigation = useNavigation();
   const [reminderNotice, setReminderNotice] = useState<string | null>(null);
   const { data, error, reload } = useLoader(async () => {
-    const [captureAllowed, remindersOn, upcoming, barcodeOnline, lead] =
-      await Promise.all([
-        screenCapture.isAllowed(),
-        loadRemindersEnabled(db),
-        reminderTimes(db),
-        loadOnlineLookup(db),
-        loadExpiryLead(db),
-      ]);
-    return { captureAllowed, remindersOn, upcoming, barcodeOnline, lead };
+    const [
+      captureAllowed,
+      remindersOn,
+      upcoming,
+      barcodeOnline,
+      lead,
+      lockDelay,
+    ] = await Promise.all([
+      screenCapture.isAllowed(),
+      loadRemindersEnabled(db),
+      reminderTimes(db),
+      loadOnlineLookup(db),
+      loadExpiryLead(db),
+      loadLockDelay(db),
+    ]);
+    return {
+      captureAllowed,
+      remindersOn,
+      upcoming,
+      barcodeOnline,
+      lead,
+      lockDelay,
+    };
   });
 
   const title = (
@@ -253,9 +269,23 @@ export function SettingsScreen(props: { onLock: () => void }) {
       >
         <Text style={text.muted}>
           Les données sont chiffrées sur ce téléphone et ne sont envoyées à
-          aucun serveur. Le coffre se verrouille après 40 secondes hors de
-          l’application.
+          aucun serveur. Le coffre se verrouille après{' '}
+          {lockDelayLabel(data.lockDelay)} hors de l’application ; une fiche en
+          cours de saisie est gardée et se rouvre après le code.
         </Text>
+        <Text style={text.label}>Verrouillage hors de l’application</Text>
+        <View style={styles.chips}>
+          {LOCK_DELAYS.map(ms => (
+            <Chip
+              key={ms}
+              label={ms < 60000 ? `${ms / 1000} s` : `${ms / 60000} min`}
+              selected={data.lockDelay === ms}
+              onPress={() => {
+                void saveLockDelay(db, ms).then(reload);
+              }}
+            />
+          ))}
+        </View>
         <Button
           icon={FileText}
           chevron

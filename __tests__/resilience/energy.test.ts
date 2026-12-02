@@ -66,6 +66,43 @@ describe('réserves d’énergie', () => {
     expect(report.lights).toBe(2);
   });
 
+  it('compte le solaire comme une production, pas comme un stock', async () => {
+    const { repo } = await setup();
+    await repo.createItem(
+      {
+        name: 'Toiture solaire',
+        category: 'power',
+        unit: 'unit',
+        subtype: 'solar',
+        attributes: { solarKind: 'home', peakValue: 6, peakUnit: 'kWc' },
+      },
+      { quantity: 1 },
+    );
+    await repo.createItem(
+      {
+        name: 'Panneau pliable',
+        category: 'power',
+        unit: 'unit',
+        subtype: 'solar',
+        attributes: {
+          solarKind: 'portable',
+          peakValue: 100,
+          peakUnit: 'W',
+          capacityValue: 500,
+          capacityUnit: 'Wh',
+        },
+      },
+      { quantity: 2 },
+    );
+    const report = computeEnergy(await repo.listItems({ bag: 'none' }), 2, 15);
+    expect(report.solarPeakW).toBe(6200);
+    expect(report.solarWinterWh).toBeCloseTo(6200);
+    expect(report.solarSummerWh).toBeCloseTo(27900);
+    // Seule la batterie des panneaux pliables est un stock : 2 × 500 Wh.
+    expect(report.storedWh).toBe(1000);
+    expect(report.unknown).toEqual([]);
+  });
+
   it('ne donne pas de jours sans aucune capacité connue', () => {
     expect(computeEnergy([], 3, 15).days).toBeNull();
   });

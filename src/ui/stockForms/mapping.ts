@@ -149,6 +149,16 @@ export function toItemDraft(
     condition: text(values, 'condition') as ItemAttributes['condition'],
     lastServiceAt: date(values, 'lastServiceAt'),
     nextServiceAt: date(values, 'nextServiceAt'),
+    solarKind:
+      values.subtype === 'solar'
+        ? (text(values, 'solarKind') as ItemAttributes['solarKind'])
+        : undefined,
+    peakValue:
+      values.subtype === 'solar' ? number(values, 'peakValue') : undefined,
+    peakUnit:
+      values.subtype === 'solar' && text(values, 'peakValue') !== undefined
+        ? ((text(values, 'peakUnit') ?? 'W') as ItemAttributes['peakUnit'])
+        : undefined,
     capacityValue: number(values, 'capacityValue'),
     capacityUnit:
       text(values, 'capacityValue') !== undefined
@@ -318,6 +328,9 @@ export function valuesFromItem(item: InventoryItem): Values {
     condition: a.condition ?? '',
     lastServiceAt: fr(a.lastServiceAt),
     nextServiceAt: fr(a.nextServiceAt),
+    solarKind: a.solarKind ?? '',
+    peakValue: str(a.peakValue),
+    peakUnit: a.peakUnit ?? 'W',
     capacityValue: str(a.capacityValue),
     capacityUnit: a.capacityUnit ?? 'Wh',
     weightDims: a.weightDims ?? '',
