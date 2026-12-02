@@ -28,6 +28,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 9,
+    title: 'Plus clair, plus rapide',
+    items: [
+      'Bulles d’aide d’une ligne (« En savoir plus » pour le détail), et l’accueil en jours : eau, vivres, énergie, et « épuisé dans 6 jours ».',
+      'Mêmes noms de catégories partout, avec des exemples ; « + Autre » pour enchaîner les saisies ; nourriture en kg par défaut.',
+      '« Modifier » corrige directement la quantité d’un article ; Position s’ouvre sur la carte.',
+    ],
+  },
+  {
     id: 8,
     title: 'Trajets et retour au départ',
     items: [

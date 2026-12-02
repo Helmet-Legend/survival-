@@ -67,8 +67,8 @@ import { HelpBubble } from '../help';
 type Mode = 'points' | 'map' | 'compass' | 'coords' | 'bearing';
 
 const MODES: Array<[Mode, string]> = [
-  ['points', 'Points'],
   ['map', 'Carte'],
+  ['points', 'Points'],
   ['compass', 'Boussole'],
   ['coords', 'Coordonnées'],
   ['bearing', 'Azimut'],
@@ -195,7 +195,7 @@ function CompassRose({ heading }: { heading: number }) {
 
 export function MapScreen() {
   const { location } = useSession();
-  const [mode, setMode] = useState<Mode>('points');
+  const [mode, setMode] = useState<Mode>('map');
   const [lat, setLat] = useState('');
   const [lon, setLon] = useState('');
   const [gps, setGps] = useState<{

@@ -409,12 +409,12 @@ describe('cycle de vie', () => {
     await render(<AppRoot manager={manager} content={content} />);
     await unlockWith(MASTER);
     expect(
-      await screen.findByText(/^Votre tableau de bord : combien de jours/),
+      await screen.findByText(/^Combien de jours votre foyer tient/),
     ).toBeTruthy();
     // Déjà ouverte : pas de « ? » dans l'en-tête.
     expect(screen.queryByLabelText('Afficher l’aide de cet écran')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Compris : fermer l’aide'));
-    expect(screen.queryByText(/^Votre tableau de bord/)).toBeNull();
+    expect(screen.queryByText(/^Combien de jours votre foyer/)).toBeNull();
 
     // Chaque écran a la sienne.
     await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
@@ -427,14 +427,16 @@ describe('cycle de vie', () => {
     await fireEvent.press(
       await screen.findByLabelText('Afficher l’aide de cet écran'),
     );
-    expect(await screen.findByText(/^Votre tableau de bord/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^Combien de jours votre foyer/),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Compris : fermer l’aide'));
 
     // Gardé dans le coffre après un verrouillage.
     await fireEvent.press(screen.getByLabelText('Verrouiller'));
     await unlockWith(MASTER);
     await screen.findByText('Autonomie du foyer');
-    expect(screen.queryByText(/^Votre tableau de bord/)).toBeNull();
+    expect(screen.queryByText(/^Combien de jours votre foyer/)).toBeNull();
 
     // Les Réglages les font toutes revenir.
     await fireEvent.press(screen.getByLabelText('Réglages'));
@@ -445,7 +447,9 @@ describe('cycle de vie', () => {
       ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Accueil' }));
-    expect(await screen.findByText(/^Votre tableau de bord/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^Combien de jours votre foyer/),
+    ).toBeTruthy();
   });
 
   it('affiche la batterie du téléphone sur l’accueil et ses conseils', async () => {
@@ -1297,7 +1301,9 @@ describe('écrans', () => {
   it('montre les hypothèses du calcul et simule des scénarios', async () => {
     await openApp();
     expect(
-      screen.getByText(/% de l’objectif · 3 L et 2 000 kcal par personne/),
+      screen.getByText(
+        /Jours de chaque réserve · 3 L et 2 000 kcal par personne/,
+      ),
     ).toBeTruthy();
     expect(
       screen.getByLabelText(
@@ -2008,6 +2014,20 @@ describe('écrans', () => {
     ).toBeTruthy();
   });
 
+  it('corrige la quantité d’un lot unique depuis « Modifier »', async () => {
+    await openApp();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Eau' }));
+    await fireEvent.press(await screen.findByLabelText('Eau en bidons, 30 L'));
+    await fireEvent.press(await screen.findByText('Modifier la fiche'));
+    const qty = await screen.findByLabelText('Quantité en stock (L)');
+    expect(qty.props.value).toBe('30');
+    await fireEvent.changeText(qty, '12');
+    await fireEvent.press(screen.getByLabelText('Enregistrer le stock'));
+    expect(await screen.findByText('« Eau en bidons » modifié.')).toBeTruthy();
+    expect(await screen.findByLabelText(/^Eau en bidons, 12 L/)).toBeTruthy();
+  });
+
   it('corrige directement la quantité d’un lot mal saisi', async () => {
     await openApp();
     await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
@@ -2136,8 +2156,11 @@ describe('écrans', () => {
   it('affiche l’état et la liste de réapprovisionnement', async () => {
     await openApp();
     // 10 jours d'eau pour un objectif de 14 : 12 L à racheter, vivres suffisants.
-    expect(screen.getByText('Objectif 14 jours')).toBeTruthy();
-    expect(screen.getByText('Ressource limitante : eau')).toBeTruthy();
+    expect(screen.getByText('Objectif 14 j')).toBeTruthy();
+    expect(screen.getByText('L’eau manque en premier')).toBeTruthy();
+    expect(
+      screen.getByText(/^Épuisé dans 10 jours \(\d\d\/\d\d\)$/),
+    ).toBeTruthy();
     await fireEvent.press(
       screen.getByLabelText('Détail du calcul : ouvrir le plan d’action'),
     );
@@ -2430,6 +2453,7 @@ describe('écrans', () => {
     );
     await unlockWith(MASTER);
     await fireEvent.press(await screen.findByRole('tab', { name: 'Position' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Points' }));
     expect(await screen.findByText('Aucun point enregistré')).toBeTruthy();
     await fireEvent.press(
       screen.getByLabelText('Enregistrer ma position GPS comme point'),
@@ -2472,7 +2496,10 @@ describe('écrans', () => {
   it('demande confirmation avant de partager une cache', async () => {
     await openApp();
     await fireEvent.press(screen.getByRole('tab', { name: 'Position' }));
-    await fireEvent.press(await screen.findByText('Saisir un point'));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Points' }),
+    );
+    await fireEvent.press(await screen.findByText('Saisir'));
     await fireEvent.changeText(
       screen.getByLabelText('Nom du point'),
       'Réserve',
@@ -2585,7 +2612,12 @@ describe('écrans', () => {
     await openApp();
     await fireEvent.press(screen.getByRole('tab', { name: 'Position' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Carte' }));
-    expect(await screen.findByText(/« \+ Point »/)).toBeTruthy();
+    // Une bulle à la fois : celle des points vient après celle de l'écran.
+    expect(screen.queryByText(/^Marquez vos repères/)).toBeNull();
+    await fireEvent.press(
+      await screen.findByLabelText('Compris : fermer l’aide'),
+    );
+    expect(await screen.findByText(/^Marquez vos repères/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Ajouter un point de repère'));
     await fireEvent.press(await screen.findByText('Choisir sur la carte'));
     await fireEvent.press(await screen.findByText('Placer ici'));

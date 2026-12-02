@@ -66,6 +66,7 @@ import { MovementRow } from '../components/Movements';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
+  CATEGORY_EXAMPLES,
   CATEGORY_LABELS,
   CATEGORY_TITLES,
   formatDate,
@@ -677,9 +678,7 @@ export function StockScreen() {
                 compact
                 variant="primary"
                 icon={Plus}
-                label={
-                  filter === 'all' || isWatch ? 'Ajouter un article' : 'Ajouter'
-                }
+                label={filter === 'all' || isWatch ? 'Ajouter' : 'Ajouter'}
                 style={styles.grow}
                 accessibilityLabel={
                   filter === 'all' || isWatch
@@ -801,6 +800,11 @@ export function StockScreen() {
                       />
                       <View style={styles.grow}>
                         <Text style={text.h3}>{CATEGORY_LABELS[c]}</Text>
+                        {inCategory.length === 0 ? (
+                          <Text style={text.subtle}>
+                            {CATEGORY_EXAMPLES[c]}
+                          </Text>
+                        ) : null}
                         {amount ? (
                           <Text style={styles.amount}>{amount}</Text>
                         ) : null}
@@ -1072,7 +1076,12 @@ function CategoryChooser(props: {
                 >
                   <Icon color={color} size={22} strokeWidth={2} />
                 </View>
-                <Text style={styles.tileText}>{CATEGORY_TITLES[c]}</Text>
+                <View style={styles.tileLabel}>
+                  <Text style={styles.tileText}>{CATEGORY_LABELS[c]}</Text>
+                  <Text style={styles.tileExample} numberOfLines={2}>
+                    {CATEGORY_EXAMPLES[c]}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -1965,11 +1974,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tileLabel: { gap: 1 },
   tileText: {
     color: colors.text,
     fontSize: 15,
     fontWeight: '700',
   },
+  tileExample: { color: '#D6DEE3', fontSize: 11, lineHeight: 14 },
   fieldLabel: { color: colors.textMuted, fontSize: 14 },
   total: { color: colors.primaryBright, fontSize: 15, fontWeight: '700' },
   summary: { color: colors.cyanSoft, fontSize: 15, fontWeight: '600' },

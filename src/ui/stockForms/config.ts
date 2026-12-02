@@ -389,13 +389,14 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
     subtitle: 'Enregistrez une réserve alimentaire dans votre stock.',
     icon: CATEGORY_ICONS.food,
     color: CATEGORY_COLORS.food,
+    // kg d'abord : la plupart des réserves se comptent au poids.
     units: [
-      UNIT_OPTIONS.piece,
-      UNIT_OPTIONS.package,
-      UNIT_OPTIONS.box,
       UNIT_OPTIONS.kg,
       UNIT_OPTIONS.g,
+      UNIT_OPTIONS.box,
+      UNIT_OPTIONS.package,
       UNIT_OPTIONS.portion,
+      UNIT_OPTIONS.piece,
     ],
     fields: [
       name('Ex : Pâtes, riz, conserve…'),
@@ -1012,7 +1013,13 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
         placeholder: 'Ex : 100 W, ou 6 kWc pour une maison',
         visible: IS_SOLAR,
       },
-      quantity,
+      { ...quantity, visible: v => !IS_SOLAR(v) },
+      // Solaire : le nombre de panneaux, pas la puissance (erreur fréquente).
+      {
+        ...quantity,
+        label: 'Nombre de panneaux (1 pour une installation)',
+        visible: IS_SOLAR,
+      },
       {
         type: 'select',
         key: 'fuelUse',
