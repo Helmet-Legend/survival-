@@ -203,11 +203,6 @@ export function HomeScreen() {
   const members = household.members;
   const todos = buildTodos(data, navigation);
 
-  const pct = (days: number | null) =>
-    days === null ? null : Math.min(100, Math.round((days / targetDays) * 100));
-  const waterPct = pct(report.water.days);
-  const foodPct = pct(report.food.days);
-  const energyPct = pct(energy.days);
   const progress = Math.min(1, report.days / targetDays);
 
   return (
@@ -271,15 +266,28 @@ export function HomeScreen() {
             <Text style={text.label}>Autonomie du foyer</Text>
             <View style={styles.goal}>
               <Target color={colors.warning} size={16} strokeWidth={2.2} />
-              <Text style={styles.goalText}>Objectif {targetDays} jours</Text>
+              <Text style={styles.goalText} numberOfLines={1}>
+                Objectif {targetDays} j
+              </Text>
             </View>
             {noFood ? null : (
               <>
                 <Text style={styles.limitingText}>
-                  Ressource limitante : {limiting}
+                  {limiting === 'eau'
+                    ? 'L’eau manque en premier'
+                    : 'Les vivres manquent en premier'}
                 </Text>
                 <Text style={text.subtle}>
-                  Stock épuisé le {formatDate(addDays(today, report.days))}
+                  {report.days <= 0
+                    ? 'Épuisé aujourd’hui'
+                    : `Épuisé ${
+                        report.days === 1
+                          ? 'demain'
+                          : `dans ${report.days} jours`
+                      } (${formatDate(addDays(today, report.days)).slice(
+                        0,
+                        5,
+                      )})`}
                 </Text>
               </>
             )}
@@ -352,9 +360,9 @@ export function HomeScreen() {
           <Stat
             icon={WaterIcon}
             color={colors.water}
-            value={compact(report.water.available)}
-            unit="litres"
-            sub={waterPct === null ? '—' : `${waterPct} %`}
+            value={`${report.water.days} j`}
+            unit="eau"
+            sub={`${compact(report.water.available)} L`}
             accessibilityLabel={`Eau disponible : ${formatNumber(
               report.water.available,
             )} L, ${report.water.days} j d’autonomie`}
@@ -363,9 +371,13 @@ export function HomeScreen() {
           <Stat
             icon={FoodIcon}
             color={colors.food}
-            value={compact(report.food.available)}
-            unit="kcal"
-            sub={foodPct === null ? '—' : `${foodPct} %`}
+            value={`${report.food.days} j`}
+            unit="vivres"
+            sub={
+              report.food.available >= 10_000
+                ? `${formatNumber(report.food.available / 1000, 0)}k kcal`
+                : `${compact(report.food.available)} kcal`
+            }
             accessibilityLabel={`Réserves alimentaires : ${formatNumber(
               report.food.available,
               0,
@@ -375,9 +387,13 @@ export function HomeScreen() {
           <Stat
             icon={BatteryCharging}
             color={colors.energy}
-            value={energy.days === null ? '—' : `${energy.days} j`}
+            value={energy.days === null ? '+' : `${energy.days} j`}
             unit="énergie"
-            sub={energyPct === null ? '—' : `${energyPct} %`}
+            sub={
+              energy.days === null
+                ? 'Ajouter'
+                : `${compact(energy.usableWh)} Wh`
+            }
             accessibilityLabel={`Énergie stockée : ${formatNumber(
               energy.usableWh,
               0,
@@ -444,8 +460,9 @@ export function HomeScreen() {
           </Pressable>
         ) : null}
         <Text style={[text.subtle, styles.calc]}>
-          % de l’objectif · {formatNumber(household.waterLitersPerPersonDay)} L
-          et {formatNumber(household.kcalPerPersonDay, 0)} kcal par{' '}
+          Jours de chaque réserve ·{' '}
+          {formatNumber(household.waterLitersPerPersonDay)} L et{' '}
+          {formatNumber(household.kcalPerPersonDay, 0)} kcal par{' '}
           {members > adultsOf(household)
             ? 'adulte (enfants et bébés : valeurs de référence)'
             : 'personne'}{' '}

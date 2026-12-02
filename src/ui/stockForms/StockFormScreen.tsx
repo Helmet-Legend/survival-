@@ -31,7 +31,7 @@ import {
   type Weapon,
 } from '../../inventory';
 import { APP_NAME } from '../brand';
-import { IconButton, Notice } from '../components/controls';
+import { Field as TextField, IconButton, Notice } from '../components/controls';
 import { PhotoStrip } from '../components/PhotoStrip';
 import { CATEGORY_TITLES } from '../format';
 import { useNavigation, type StockFormTarget } from '../navigation';
@@ -52,7 +52,11 @@ import {
 import { useLoader } from '../useLoader';
 import { parseDecimal, formatNumber } from '../format';
 import { QuantityIcon, VolumeIcon } from '../icons';
-import { caloriesPerUnit, type ItemAttributes } from '../../inventory';
+import {
+  caloriesPerUnit,
+  type InventoryLot,
+  type ItemAttributes,
+} from '../../inventory';
 import {
   dailyKcalNeed,
   loadHousehold,
@@ -108,7 +112,8 @@ export function StockFormScreen({ target }: { target: StockFormTarget }) {
     // Animaux de Mon foyer : choix « Pour » des aliments pour animaux.
     await loadPets(db).catch(() => []);
     if (target.itemId) {
-      return { household, item: (await repo.getItem(target.itemId)).item };
+      const { item, lots } = await repo.getItem(target.itemId);
+      return { household, item, lots };
     }
     if (target.weaponId) {
       const weapon = (await armory.listWeapons()).find(
@@ -137,12 +142,15 @@ export function StockFormScreen({ target }: { target: StockFormTarget }) {
       target={target}
       household={data.household}
       item={'item' in data ? data.item : undefined}
+      lots={'lots' in data ? data.lots : undefined}
       weapon={'weapon' in data ? data.weapon : undefined}
     />
   );
 }
 
 function StockForm(props: {
+  /** Lots de l'article modifié : la quantité d'un lot unique se corrige ici. */
+  lots?: InventoryLot[];
   target: StockFormTarget;
   household: HouseholdSettings | null;
   item?: InventoryItem;
@@ -174,6 +182,10 @@ function StockForm(props: {
       ? valuesFromWeapon(props.weapon)
       : {
           ...initialValues(category, props.target.recordType),
+          // Produit scanné : un emballage, compté à la pièce.
+          ...(props.target.barcode !== undefined && category === 'food'
+            ? { unit: 'piece' }
+            : {}),
           ...props.target.prefill,
         },
   );
@@ -199,6 +211,12 @@ function StockForm(props: {
     return () => subscription.remove();
   }, [db]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Modification : un seul lot, sa quantité se corrige dans la fiche.
+  const singleLot =
+    props.lots !== undefined && props.lots.length === 1 ? props.lots[0] : null;
+  const [lotQty, setLotQty] = useState(() =>
+    singleLot ? String(singleLot.quantity).replace('.', ',') : '',
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
@@ -338,6 +356,13 @@ function StockForm(props: {
         name = weapon.model;
       } else {
         const draft = toItemDraft(category, values, isEdit);
+        const lotQuantity = singleLot === null ? null : parseDecimal(lotQty);
+        if (
+          lotQuantity !== null &&
+          (!Number.isFinite(lotQuantity) || lotQuantity <= 0)
+        ) {
+          throw new FormError('lotQty', 'Quantité positive attendue');
+        }
         const item = props.item
           ? await repo.updateItem(props.item.id, draft.input)
           : await repo.createItem(
@@ -345,6 +370,13 @@ function StockForm(props: {
               draft.lot ?? undefined,
               { origin: props.target.barcode !== undefined ? 'scan' : 'form' },
             );
+        if (
+          singleLot !== null &&
+          lotQuantity !== null &&
+          lotQuantity !== singleLot.quantity
+        ) {
+          await repo.updateLot(singleLot.id, { quantity: lotQuantity });
+        }
         for (const photo of pendingPhotos) {
           await photos.add('item', item.id, photo);
         }
@@ -940,32 +972,25 @@ function StockForm(props: {
         {medical ? null : photoButton}
 
         {chained ? <Notice tone="ok" message={chained} /> : null}
-        {canChain ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Enregistrer et ajouter un autre"
-            accessibilityState={{ disabled: saving, busy: saving }}
-            disabled={saving}
-            onPress={() => {
-              void save(true);
-            }}
-            style={({ pressed }) => [
-              styles.chain,
-              { borderColor: tint(color, '55') },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Plus color={color} size={20} />
-            <Text style={[text.body, { color }]}>
-              Enregistrer et ajouter un autre
-            </Text>
-          </Pressable>
-        ) : null}
 
-        {isEdit ? (
+        {singleLot !== null ? (
+          <TextField
+            label={`Quantité en stock (${unitLabel || 'unités'})`}
+            keyboardType="decimal-pad"
+            value={lotQty}
+            onChangeText={t => {
+              setLotQty(t);
+              if (errors.lotQty) {
+                setErrors(e => ({ ...e, lotQty: '' }));
+              }
+            }}
+            error={errors.lotQty}
+            hint="Pour corriger une erreur de saisie. Pour un ajout ou un retrait, utilisez la fiche de l’article."
+          />
+        ) : isEdit && props.item ? (
           <Text style={text.subtle}>
-            Les quantités et les dates de péremption se gèrent par lots, sur la
-            fiche de l’article (ajout et retrait).
+            Plusieurs lots : chaque quantité se corrige avec le crayon, sur la
+            fiche dépliée de l’article (Stocks).
           </Text>
         ) : null}
 
@@ -1033,6 +1058,25 @@ function StockForm(props: {
           >
             <Trash2 color={colors.danger} size={22} />
           </Pressable>
+          {canChain ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Enregistrer et ajouter un autre"
+              accessibilityState={{ disabled: saving, busy: saving }}
+              disabled={saving}
+              onPress={() => {
+                void save(true);
+              }}
+              style={({ pressed }) => [
+                styles.chain,
+                { borderColor: color },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Plus color={color} size={20} strokeWidth={2.6} />
+              <Text style={[styles.chainText, { color }]}>Autre</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enregistrer le stock"
@@ -1043,14 +1087,14 @@ function StockForm(props: {
             }}
             style={({ pressed }) => [
               styles.save,
-              { borderColor: color, backgroundColor: tint(color, '26') },
+              { borderColor: color, backgroundColor: color },
               pressed && styles.pressed,
               saving && styles.disabled,
             ]}
           >
-            <Check color={color} size={22} strokeWidth={2.6} />
-            <Text style={[styles.saveText, { color }]}>
-              {saving ? 'Enregistrement…' : 'Enregistrer le stock'}
+            <Check color={colors.bg} size={22} strokeWidth={2.8} />
+            <Text style={[styles.saveText, { color: colors.bg }]}>
+              {saving ? 'Enregistrement…' : 'Enregistrer'}
             </Text>
           </Pressable>
         </View>
@@ -1230,12 +1274,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.s,
-    minHeight: 48,
-    borderWidth: 1,
+    gap: 4,
+    minHeight: 52,
+    paddingHorizontal: space.m,
+    borderWidth: 1.5,
     borderRadius: 12,
-    borderStyle: 'dashed',
   },
+  chainText: { fontSize: 15, fontWeight: '800' },
   fieldHintWarn: { color: colors.warning, fontWeight: '600' },
   addPet: {
     minHeight: sizes.touch,

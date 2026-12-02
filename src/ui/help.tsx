@@ -6,8 +6,8 @@
  * Les écrans vus sont gardés dans le coffre (réglage `help_seen`), propre à
  * chaque téléphone : il n'est pas partagé avec le foyer.
  */
-import { Info } from 'lucide-react-native';
-import React, { createContext, useContext } from 'react';
+import { Info, X } from 'lucide-react-native';
+import React, { createContext, useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SqlDatabase } from '../db/types';
@@ -30,26 +30,26 @@ export type HelpId =
   | 'mapPoints';
 
 export const HELP_TIPS: Record<HelpId, string> = {
-  home: 'Votre tableau de bord : combien de jours le foyer tient, la ressource qui manque en premier et ce qui périme bientôt. Les accès rapides ouvrent Préparer, le plan familial, la pharmacie et le scanner.',
+  home: 'Combien de jours votre foyer tient, et ce qu’il faut faire en priorité. La ressource qui manque en premier fixe l’autonomie ; ce qui périme bientôt est signalé. Les accès rapides ouvrent Préparer, le plan familial, la pharmacie et le scanner.',
   stock:
-    'Tout ce que vous avez, rangé par catégorie. Ajoutez un article avec « + » ou en scannant son code-barres. Les dates de péremption servent aux rappels et au calcul de l’autonomie.',
+    'Tout ce que vous avez, rangé par catégorie. Ajoutez un article avec « + Ajouter » ou en scannant son code-barres. Les dates de péremption servent aux rappels et au calcul de l’autonomie.',
   prepare:
-    'Tout ce qui sert à se préparer : votre foyer, le kit et le matériel, le plan d’action, les achats, la pharmacie, le plan familial, le simulateur de crise et les calculateurs.',
+    'Tous les outils pour se préparer. Votre foyer, le kit et le matériel, le plan d’action, les achats, la pharmacie, le plan familial, le simulateur de crise et les calculateurs.',
   guides:
     'Les consignes de survie, lisibles sans réseau. Cherchez par mot-clé ou ouvrez une famille. Les fiches réflexes (hémorragie, arrêt cardiaque…) sont aussi dans l’écran Urgence. « Mes fiches » accueille les vôtres : texte, photos et PDF. La Bibliothèque garde vos guides et livres PDF entiers, sans limite de pages.',
-  map: 'Vos points de repère, la carte hors ligne, la boussole, vos coordonnées (GPS et MGRS) et l’azimut vers un point. Tout fonctionne sans réseau une fois la carte téléchargée.',
+  map: 'Carte, points, trajets et boussole, sans réseau. Téléchargez d’abord la carte de votre secteur, en Wi-Fi. Ensuite tout fonctionne hors ligne : position GPS, points de repère, trajets et retour au départ, coordonnées (GPS et MGRS), azimut.',
   emergency:
     'Les numéros d’urgence, le signal lumineux, votre position à envoyer par SMS et les fiches réflexes. Le coffre reste ouvert 2 minutes pendant un appel lancé ici.',
   pharmacy:
-    'Indiquez qui compose le foyer et pour combien de temps : Fenrir calcule les boîtes à stocker. Notez ce que vous avez déjà pour voir ce qui manque. Aucune posologie : demandez conseil au pharmacien.',
+    'Fenrir calcule les boîtes de médicaments à stocker pour votre foyer. Indiquez qui compose le foyer et pour combien de temps. Notez ce que vous avez déjà pour voir ce qui manque. Aucune posologie : demandez conseil au pharmacien.',
   scan: 'Scannez les codes-barres à la suite : chaque produit va dans le panier. Confirmez ensuite pour l’ajouter au stock. Un produit inconnu, nommé une fois, est reconnu ensuite.',
   familyPlan:
-    'Préparez à l’avance où vous retrouver, qui appeler et dans quel ordre essayer les moyens de communication. Le plan reste lisible depuis l’écran Urgence.',
+    'Où se retrouver et qui appeler, préparé à l’avance. Notez dans quel ordre essayer les moyens de communication. Le plan reste lisible depuis l’écran Urgence.',
   crisis:
-    'Choisissez un scénario (coupure de courant, confinement…) et une durée : Fenrir simule jour par jour ce que votre stock réel permet de tenir, et ce qui manquerait.',
+    'Testez votre stock face à une crise. Choisissez un scénario (coupure de courant, confinement…) et une durée : Fenrir simule jour par jour ce que votre stock réel permet de tenir, et ce qui manquerait.',
   kit: 'Le sac d’évacuation et le matériel de la maison, comparés à ce que vous avez déjà. Cochez ce qui est prêt ; ce qui manque peut s’ajouter au stock.',
   mapPoints:
-    'Marquez vos repères : point d’eau, arbre fruitier, grotte… à votre position ou n’importe où sur la carte, avec « + Point ».',
+    'Marquez vos repères avec « + Point ». Point d’eau, arbre fruitier, grotte… à votre position ou n’importe où sur la carte.',
   sync: 'Partagez le stock du foyer entre vos téléphones, sur le même réseau Wi-Fi et sans passer par Internet. Choisissez ce qui est partagé en plus des stocks.',
 };
 
@@ -122,11 +122,24 @@ export function useHelp(): Help | null {
 }
 
 /** Bulle d'un écran, en haut de son contenu, tant qu'elle n'a pas été vue. */
+/** Première phrase d'une aide (la bulle s'ouvre courte). */
+export function helpSummary(tip: string): { short: string; rest: string } {
+  const m = /^(.+?[.!?])\s+(.+)$/s.exec(tip);
+  if (m === null || m[1].length < 20) {
+    return { short: tip, rest: '' };
+  }
+  return { short: m[1], rest: m[2] };
+}
+
 export function HelpBubble({ id }: { id: HelpId }) {
   const help = useHelp();
+  const [open, setOpen] = useState(false);
   if (help === null || (help.seen.has(id) && help.reopened !== id)) {
     return null;
   }
+  // Courte par défaut : une phrase, le reste à la demande. L'écran reste
+  // visible dessous.
+  const { short, rest } = helpSummary(HELP_TIPS[id]);
   return (
     <View
       style={styles.bubble}
@@ -135,50 +148,89 @@ export function HelpBubble({ id }: { id: HelpId }) {
     >
       <View style={styles.head}>
         <View style={styles.icon}>
-          <Info color={colors.bg} size={18} strokeWidth={2.6} />
+          <Info color={colors.bg} size={14} strokeWidth={2.8} />
         </View>
-        <Text style={styles.title} maxFontSizeMultiplier={1.5}>
-          À quoi sert cet écran ?
+        <Text style={styles.body} maxFontSizeMultiplier={1.5}>
+          {short}
         </Text>
-        {/* En haut : visible même avec un très grand texte du système. */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Compris : fermer l’aide"
+          hitSlop={8}
           onPress={() => help.dismiss(id)}
-          style={({ pressed }) => [styles.ok, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
         >
-          <Text style={styles.okText} maxFontSizeMultiplier={1.5}>
-            Compris
-          </Text>
+          <X color={colors.textMuted} size={18} />
         </Pressable>
       </View>
-      <Text style={styles.body} maxFontSizeMultiplier={1.5}>
-        {HELP_TIPS[id]}
-      </Text>
+      {open && rest !== '' ? (
+        <Text style={styles.rest} maxFontSizeMultiplier={1.5}>
+          {rest}
+        </Text>
+      ) : null}
+      {rest !== '' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(o => !o)}
+          style={styles.more}
+        >
+          <Text style={styles.moreText} maxFontSizeMultiplier={1.5}>
+            {open ? 'Moins' : 'En savoir plus'}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bubble: {
-    gap: space.s,
-    padding: space.m,
+    gap: 2,
+    paddingVertical: space.s,
+    paddingHorizontal: space.m,
     borderRadius: radius.card,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: colors.cyan,
     backgroundColor: '#072431',
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   icon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.cyan,
   },
   title: { ...text.body, fontWeight: '800', flex: 1 },
-  body: { ...text.body, fontSize: 15, lineHeight: 21, color: '#E3EDF2' },
+  body: {
+    ...text.body,
+    fontSize: 14,
+    lineHeight: 19,
+    color: '#E3EDF2',
+    flex: 1,
+  },
+  rest: {
+    ...text.body,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+    paddingLeft: 30,
+  },
+  close: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  more: {
+    alignSelf: 'flex-start',
+    paddingLeft: 30,
+    minHeight: 28,
+    justifyContent: 'center',
+  },
+  moreText: { fontSize: 13, fontWeight: '700', color: colors.cyan },
   ok: {
     minHeight: 44,
     paddingHorizontal: space.l,

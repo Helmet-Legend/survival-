@@ -128,9 +128,7 @@ export function PointsView(props: {
         <Button
           variant="primary"
           icon={MapPinPlus}
-          label={
-            props.locating ? 'Recherche du GPS…' : 'Enregistrer ma position'
-          }
+          label={props.locating ? 'Recherche du GPS…' : 'Ma position'}
           accessibilityLabel="Enregistrer ma position GPS comme point"
           disabled={props.locating}
           onPress={() => {
@@ -140,7 +138,7 @@ export function PointsView(props: {
         />
         <Button
           icon={Plus}
-          label="Saisir un point"
+          label="Saisir"
           onPress={() => setRoute({ kind: 'new', at: null })}
           style={styles.grow}
         />

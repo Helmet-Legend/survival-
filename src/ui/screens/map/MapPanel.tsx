@@ -226,6 +226,22 @@ export function MapPanel(props: {
     (data?.points ?? []).some(p => p.type === t),
   );
   const busy = progress !== null;
+  // Sans carte téléchargée, le téléchargement passe avant les trajets.
+  const hasMap = (data?.areas.length ?? 0) > 0;
+  const trackPanel = (
+    <TrackPanel
+      here={props.here}
+      locate={props.locate}
+      locating={props.locating}
+      shown={shownTrack}
+      onShow={track => {
+        setShownTrack(track);
+        if (track && track.points.length > 0) {
+          setView({ center: track.points[0], zoom: Math.max(view.zoom, 14) });
+        }
+      }}
+    />
+  );
 
   return (
     <View style={styles.page}>
@@ -309,19 +325,12 @@ export function MapPanel(props: {
           </View>
         ) : null}
       </View>
-      <TrackPanel
-        here={props.here}
-        locate={props.locate}
-        locating={props.locating}
-        shown={shownTrack}
-        onShow={track => {
-          setShownTrack(track);
-          if (track && track.points.length > 0) {
-            setView({ center: track.points[0], zoom: Math.max(view.zoom, 14) });
-          }
-        }}
-      />
-      {help && !help.seen.has('mapPoints') && !placing ? (
+      {hasMap ? trackPanel : null}
+      {help &&
+      !help.seen.has('mapPoints') &&
+      // Une bulle à la fois : après celle de l'écran Position.
+      help.seen.has('map') &&
+      !placing ? (
         <View style={styles.tip}>
           <Text style={[text.body, styles.grow]}>{HELP_TIPS.mapPoints}</Text>
           <Button label="Compris" onPress={() => help.dismiss('mapPoints')} />
@@ -574,6 +583,7 @@ export function MapPanel(props: {
           Place occupée par les cartes : {formatBytes(data.bytes)}.
         </Text>
       ) : null}
+      {hasMap ? null : trackPanel}
     </View>
   );
 }

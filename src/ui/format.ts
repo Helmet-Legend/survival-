@@ -35,6 +35,19 @@ export const CATEGORY_LABELS: Record<ItemCategory, string> = {
   power: 'Énergie',
 };
 
+/** Exemples sous chaque catégorie, pour savoir où ranger un article. */
+export const CATEGORY_EXAMPLES: Record<ItemCategory, string> = {
+  water: 'Bouteilles, bidons, cuve…',
+  food: 'Riz, pâtes, conserves…',
+  medical: 'Médicaments, trousse…',
+  hygiene: 'Savon, papier, protections…',
+  pets: 'Croquettes, litière…',
+  energy: 'Lampes, radio, filtre à eau…',
+  tool: 'Couteau, scie, pelle…',
+  weapon: 'Armes, munitions, arcs…',
+  power: 'Piles, gaz, bois, solaire…',
+};
+
 /** Libellés complets (titres de fiches et de catégories). */
 export const CATEGORY_TITLES: Record<ItemCategory, string> = {
   water: 'Eau',
