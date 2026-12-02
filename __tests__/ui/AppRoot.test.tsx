@@ -2539,6 +2539,48 @@ describe('écrans', () => {
     expect(await screen.findByText(/Aucune zone téléchargée/)).toBeTruthy();
   });
 
+  it('enregistre un trajet, guide vers le départ et le garde', async () => {
+    const ctx = await existingVault();
+    // Une marche vers le nord, une mesure toutes les 5 s.
+    let step = 0;
+    await render(
+      <AppRoot
+        manager={ctx.manager}
+        content={content}
+        location={{
+          available: true,
+          getPosition: async () => ({
+            latitude: 45.9 + 0.0009 * step++,
+            longitude: 6.87,
+            accuracy: 8,
+            stale: false,
+          }),
+        }}
+      />,
+    );
+    await unlockWith(MASTER);
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Position' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Carte' }));
+    expect(await screen.findByText('Aucun trajet enregistré.')).toBeTruthy();
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      await fireEvent.press(screen.getByText('Enregistrer mon trajet'));
+      for (let k = 0; k < 3; k++) {
+        await act(() => jest.advanceTimersByTimeAsync(5000));
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await screen.findByText(/^Enregistrement : 300 m/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Retour au départ'));
+    expect(await screen.findByText('300 m')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Arrêter et garder le trajet'));
+    expect(
+      await screen.findByText(/» gardé dans « Mes trajets »\.$/),
+    ).toBeTruthy();
+    expect(screen.getByLabelText(/^Afficher « Trajet du /)).toBeTruthy();
+  });
+
   it('ajoute un point de cueillette depuis la carte, au viseur', async () => {
     await openApp();
     await fireEvent.press(screen.getByRole('tab', { name: 'Position' }));

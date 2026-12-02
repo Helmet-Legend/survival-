@@ -30,6 +30,7 @@ import {
 } from '../../../geo/tiles';
 import { formatDistance, type Waypoint } from '../../../geo/waypoints';
 import { colors, radius, space } from '../../theme';
+import Svg, { Circle, Polyline } from 'react-native-svg';
 import { WAYPOINT_COLORS, WAYPOINT_ICONS } from './markers';
 
 export const MAP_MIN_ZOOM = 5;
@@ -157,6 +158,10 @@ export function OfflineMap(props: {
   revision?: number;
   /** Doigt posé sur la carte : la page ne doit pas défiler. */
   onTouching?: (touching: boolean) => void;
+  /** Trajets à dessiner (trace en cours, trajet choisi). */
+  lines?: ReadonlyArray<{ points: readonly LatLon[]; color: string }>;
+  /** Point de départ du trajet affiché. */
+  start?: LatLon | null;
 }) {
   const { view, onViewChange } = props;
   const [width, setWidth] = useState(0);
@@ -261,6 +266,18 @@ export function OfflineMap(props: {
     Math.min(120, width / 3),
   );
   const here = props.here ? toScreen(props.here) : null;
+  const lines = (props.lines ?? [])
+    .filter(l => l.points.length > 1)
+    .map(l => ({
+      color: l.color,
+      points: l.points
+        .map(p => {
+          const s = toScreen(p);
+          return `${Math.round(s.left)},${Math.round(s.top)}`;
+        })
+        .join(' '),
+    }));
+  const start = props.start ? toScreen(props.start) : null;
   const accuracyPx =
     props.here?.accuracy != null
       ? props.here.accuracy / metersPerPixel(props.here.latitude, view.zoom)
@@ -340,6 +357,37 @@ export function OfflineMap(props: {
             {tiles}
           </View>
         </Pressable>
+        {width > 0 && (lines.length > 0 || start) ? (
+          <Svg
+            pointerEvents="none"
+            width={width}
+            height={height}
+            style={StyleSheet.absoluteFill}
+          >
+            {lines.map((l, i) => (
+              <Polyline
+                key={i}
+                points={l.points}
+                fill="none"
+                stroke={l.color}
+                strokeWidth={5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeOpacity={0.85}
+              />
+            ))}
+            {start && visible(start) ? (
+              <Circle
+                cx={start.left}
+                cy={start.top}
+                r={8}
+                fill={colors.success}
+                stroke="#FFFFFF"
+                strokeWidth={3}
+              />
+            ) : null}
+          </Svg>
+        ) : null}
         {here && visible(here) ? (
           <View
             pointerEvents="none"

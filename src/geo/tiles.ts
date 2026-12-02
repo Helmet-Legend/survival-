@@ -47,6 +47,9 @@ export const AREA_RADII: ReadonlyArray<{ km: number; maxZoom: number }> = [
   { km: 5, maxZoom: 16 },
   { km: 10, maxZoom: 15 },
   { km: 25, maxZoom: 14 },
+  // Grandes zones (département) : moins de détail pour rester raisonnable.
+  { km: 50, maxZoom: 13 },
+  { km: 100, maxZoom: 12 },
 ];
 
 // --- Projection -------------------------------------------------------------

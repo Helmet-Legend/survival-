@@ -1312,6 +1312,29 @@ const migration25: Migration = {
   ],
 };
 
+/**
+ * Trajets enregistrés au GPS (trace, retour au départ). Ils restent sur ce
+ * téléphone (aucun trigger de synchronisation) : pour les donner au foyer,
+ * on les envoie en fichier GPX, lisible par d'autres applications.
+ */
+const migration26: Migration = {
+  version: 26,
+  name: 'trajets',
+  statements: [
+    `CREATE TABLE tracks (
+       id          TEXT PRIMARY KEY NOT NULL,
+       name        TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+       points      TEXT NOT NULL CHECK (json_valid(points)),
+       point_count INTEGER NOT NULL CHECK (point_count >= 0),
+       distance_m  REAL NOT NULL CHECK (distance_m >= 0),
+       started_at  TEXT,
+       created_at  TEXT NOT NULL DEFAULT ${NOW},
+       updated_at  TEXT NOT NULL DEFAULT ${NOW}
+     ) STRICT`,
+    touchTrigger('tracks'),
+  ],
+};
+
 export const MIGRATIONS: readonly Migration[] = [
   migration1,
   migration2,
@@ -1338,6 +1361,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration23,
   migration24,
   migration25,
+  migration26,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
