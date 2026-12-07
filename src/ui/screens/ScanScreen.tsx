@@ -61,24 +61,72 @@ interface RowDraft {
   expiry: string;
 }
 
-/** Quantité par défaut : le nombre d'articles, ou leur contenance connue. */
-function defaultAmountOf(linked: ItemSummary, count: number): number | null {
+const TO_BASE: Record<string, { base: 'mass' | 'volume'; factor: number }> = {
+  g: { base: 'mass', factor: 1 },
+  kg: { base: 'mass', factor: 1000 },
+  ml: { base: 'volume', factor: 1 },
+  cl: { base: 'volume', factor: 10 },
+  l: { base: 'volume', factor: 1000 },
+};
+
+/**
+ * Contenance d'un article lue sur l'étiquette scannée (base produits, puis
+ * nom : « Bonbonne 8L », « 6 x 1,5 l » → 1,5 L), dans l'unité de la fiche.
+ */
+export function scannedContent(
+  data: BasketEntry['product']['data'],
+  unit: ItemSummary['unit'],
+): number | null {
+  const target = TO_BASE[unit.toLowerCase()];
+  if (target === undefined) {
+    return null;
+  }
+  const candidates: Array<[number, string]> = [];
+  if (data.netValue !== undefined && data.netUnit !== undefined) {
+    candidates.push([data.netValue, data.netUnit]);
+  }
+  for (const label of [data.quantityLabel, data.name]) {
+    const m = /(\d+(?:[.,]\d+)?)\s*(kg|g|cl|ml|l)\b/i.exec(label ?? '');
+    if (m) {
+      candidates.push([Number(m[1].replace(',', '.')), m[2]]);
+    }
+  }
+  for (const [value, from] of candidates) {
+    const source = TO_BASE[from.toLowerCase()];
+    if (source?.base === target.base && value > 0) {
+      return (
+        Math.round(((value * source.factor) / target.factor) * 1000) / 1000
+      );
+    }
+  }
+  return null;
+}
+
+/** Contenance d'un article : celle de la fiche, sinon celle de l'étiquette. */
+function contentOf(linked: ItemSummary, entry: BasketEntry): number | null {
   return linked.unit === 'unit'
-    ? count
-    : linked.packageSize !== null
-    ? count * linked.packageSize
-    : null;
+    ? 1
+    : linked.packageSize ?? scannedContent(entry.product.data, linked.unit);
+}
+
+/** Quantité par défaut : le nombre d'articles × leur contenance. */
+function defaultAmountOf(
+  linked: ItemSummary,
+  entry: BasketEntry,
+): number | null {
+  const content = contentOf(linked, entry);
+  return content === null ? null : entry.count * content;
 }
 
 /** Vérifie la saisie d'une ligne : le lot à ajouter, ou le message d'erreur. */
 export function lotFromRow(
   linked: ItemSummary,
-  count: number,
+  entry: BasketEntry,
   draft: RowDraft,
 ): { quantity: number; expirationDate: string | null } | string {
   const typed = draft.amount.trim().replace(',', '.');
   const quantity =
-    typed === '' ? defaultAmountOf(linked, count) : Number(typed);
+    typed === '' ? defaultAmountOf(linked, entry) : Number(typed);
   if (quantity === null || !(quantity > 0)) {
     return `Indiquez la quantité ajoutée (${itemUnitLabel(linked)}).`;
   }
@@ -196,6 +244,17 @@ export function ScanScreen() {
     lot: { quantity: number; expirationDate: string | null },
   ) => {
     const added = await repo.addLot(linked.id, lot, { origin: 'scan' });
+    // Contenance inconnue : celle saisie (total ÷ articles) est retenue, la
+    // quantité sera préremplie aux prochains scans.
+    if (
+      linked.unit !== 'unit' &&
+      linked.packageSize === null &&
+      entry.count > 0
+    ) {
+      await repo.updateItem(linked.id, {
+        packageSize: Math.round((lot.quantity / entry.count) * 1000) / 1000,
+      });
+    }
     if (box !== null) {
       await boxes.putLot(box, added.id);
     }
@@ -221,7 +280,7 @@ export function ScanScreen() {
       for (const { entry, linked } of linkedRows) {
         const lot = lotFromRow(
           linked,
-          entry.count,
+          entry,
           drafts.current.get(entry.code) ?? {
             amount: '',
             expiry: entry.expiry ? isoToFr(entry.expiry) : '',
@@ -768,10 +827,14 @@ function BasketRow(props: {
   );
 
   if (linked !== undefined) {
-    const defaultAmount = defaultAmountOf(linked, count);
+    const defaultAmount = defaultAmountOf(linked, entry);
+    const fromLabel =
+      linked.unit !== 'unit' &&
+      linked.packageSize === null &&
+      defaultAmount !== null;
     const unit = itemUnitLabel(linked);
     const addToStock = () => {
-      const lot = lotFromRow(linked, count, { amount, expiry });
+      const lot = lotFromRow(linked, entry, { amount, expiry });
       if (typeof lot === 'string') {
         setRowError(lot);
         return;
@@ -806,7 +869,7 @@ function BasketRow(props: {
         <View style={styles.fields}>
           <View style={styles.grow}>
             <Field
-              label={`Quantité (${unit})`}
+              label={`Total ajouté (${unit})`}
               value={amount}
               onChangeText={setAmount}
               keyboardType="decimal-pad"
@@ -828,6 +891,19 @@ function BasketRow(props: {
             />
           </View>
         </View>
+        <Text style={text.subtle}>
+          {linked.unit === 'unit'
+            ? `Laissez vide pour ${count} ${unit}.`
+            : defaultAmount !== null
+            ? `${count} × ${formatNumber(defaultAmount / count)} ${unit}${
+                fromLabel ? ' (lu sur l’étiquette)' : ''
+              } = ${formatNumber(
+                defaultAmount,
+              )} ${unit}. Laissez vide pour ce total, ou corrigez-le.`
+            : `Quantité totale pour ${
+                count > 1 ? `les ${count} articles` : 'cet article'
+              } (ex. 1 bidon de 8 L → 8). La contenance sera retenue pour les prochains scans.`}
+        </Text>
         {rowError ? <Notice tone="error" message={rowError} /> : null}
         <Button
           variant="primary"

@@ -445,6 +445,16 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
       },
       {
         type: 'select',
+        key: 'dateKind',
+        label: 'Date imprimée',
+        icon: ExpiryIcon,
+        options: options('food.dateKind', [
+          o('best_before', 'De préférence avant (DDM) : consommable après'),
+          o('use_by', 'Jusqu’au (DLC) : à jeter après'),
+        ]),
+      },
+      {
+        type: 'select',
         key: 'storage',
         label: 'Conservation',
         icon: Thermometer,

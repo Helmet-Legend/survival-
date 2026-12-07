@@ -18,6 +18,7 @@ export {
   type ConsumedPortion,
   type ConsumptionResult,
   type ConsumptionUndo,
+  isBestBefore,
   type InventoryErrorCode,
   type InventoryItem,
   type InventoryLot,

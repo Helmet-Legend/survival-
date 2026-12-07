@@ -13,6 +13,7 @@ import type {
   WeaponKind,
 } from '../../inventory';
 import { MANUAL_CALIBER } from '../../inventory/armoryRepository';
+import { isBestBefore } from '../../inventory/inventoryRepository';
 import type { ItemAttributes } from '../../inventory/attributes';
 import { PET_FOOD_SUBTYPES } from '../../inventory/petFood';
 import { frToIso, isoToFr } from '../../lib/dates';
@@ -136,6 +137,7 @@ export function toItemDraft(
             | 'perPortion')
         : undefined,
     storage: text(values, 'storage') as ItemAttributes['storage'],
+    dateKind: text(values, 'dateKind') as ItemAttributes['dateKind'],
     // Ration (ancienne saisie) et animaux : seulement pour la nourriture
     // des animaux.
     dailyRation: petFood ? number(values, 'dailyRation') : undefined,
@@ -320,6 +322,10 @@ export function valuesFromItem(item: InventoryItem): Values {
     energyValue: str(a.energyValue),
     energyBasis: a.energyBasis ?? 'per100g',
     storage: a.storage ?? '',
+    dateKind:
+      item.category === 'food'
+        ? a.dateKind ?? (isBestBefore(item) ? 'best_before' : '')
+        : '',
     dailyRation: str(a.dailyRation),
     forPets: a.forPets ?? 'all',
     dosage: a.dosage ?? '',

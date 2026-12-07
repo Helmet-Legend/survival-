@@ -34,6 +34,7 @@ import { SvgXml } from 'react-native-svg';
 import {
   caloriesPerUnit,
   InventoryError,
+  isBestBefore,
   roundCount,
   type ConsumptionUndo,
   type InventoryItem,
@@ -176,8 +177,9 @@ function optionalNumber(value: string): number | null {
 /** Gravité d'un état, pour trier « À surveiller » : le plus urgent d'abord. */
 const STATE_RANK: Record<string, number> = {
   'Lot périmé': 0,
-  'Bientôt périmé': 1,
-  'Sous le minimum': 2,
+  'Date dépassée': 1,
+  'Bientôt périmé': 2,
+  'Sous le minimum': 3,
 };
 
 function itemState(
@@ -186,6 +188,10 @@ function itemState(
 ): { tone: StatusTone; label: string } | null {
   if (item.totalQuantity > item.usableQuantity) {
     return { tone: 'danger', label: 'Lot périmé' };
+  }
+  if (item.bestBeforePassed) {
+    // DDM dépassée : encore consommable, à manger en premier.
+    return { tone: 'warn', label: 'Date dépassée' };
   }
   if (item.minStock !== null && item.usableQuantity < item.minStock) {
     return { tone: 'warn', label: 'Sous le minimum' };
@@ -1260,6 +1266,19 @@ function ItemDetail(props: {
   const { repo } = useSession();
   const { item } = props;
   const profile = PROFILES[item.category];
+  const bestBefore = isBestBefore(item);
+  /** Texte de la date d'un lot : DDM dépassée ≠ périmé. */
+  const lotDate = (lot: InventoryLot) =>
+    lot.expirationDate === null
+      ? 'non périssable'
+      : !lot.isExpired
+      ? `${bestBefore ? 'de préférence avant le' : 'jusqu’au'} ${formatDate(
+          lot.expirationDate,
+        )}`
+      : bestBefore
+      ? `date dépassée (${formatDate(lot.expirationDate)}), consommable`
+      : `périmé le ${formatDate(lot.expirationDate)}`;
+  const passedLots = bestBefore && props.lots.some(l => l.isExpired);
   // Contenants « à l'ancienne » (quantité en L ou en cartouches) : les fiches
   // récentes comptent directement leurs boîtes, paquets… (`countUnit`).
   const container =
@@ -1521,22 +1540,43 @@ function ItemDetail(props: {
           .
         </Text>
       ) : null}
+      {passedLots ? (
+        <View style={styles.ddm}>
+          <Text style={styles.ddmTitle}>
+            Date de préférence dépassée : encore consommable
+          </Text>
+          <Text style={text.muted}>
+            Le goût et la texture baissent, mais l’aliment reste mangeable et
+            compte dans vos réserves. À manger en premier.
+          </Text>
+          <Text style={text.muted}>
+            Avant d’ouvrir : boîte ni bombée ni gonflée, sans fuite ni rouille
+            profonde ; à l’ouverture, odeur et aspect normaux.
+          </Text>
+          <Text style={styles.ddmDanger}>
+            Boîte bombée, qui fuit ou qui gicle à l’ouverture : à jeter sans
+            goûter (risque de botulisme).
+          </Text>
+        </View>
+      ) : null}
       <Text style={text.label}>Lots, du premier au dernier consommé</Text>
       {props.lots.length === 0 ? (
         <Text style={text.muted}>Aucun lot.</Text>
       ) : null}
       {props.lots.map(lot => {
-        const label = `${formatNumber(lot.quantity)} ${unit}, ${
-          lot.expirationDate
-            ? `${lot.isExpired ? 'périmé le' : 'jusqu’au'} ${formatDate(
-                lot.expirationDate,
-              )}`
-            : 'non périssable'
-        }`;
+        const label = `${formatNumber(lot.quantity)} ${unit}, ${lotDate(lot)}`;
+        const dead = lot.isExpired && !bestBefore;
+        const passed = lot.isExpired && bestBefore;
         return (
           <View key={lot.id}>
             <View style={styles.lot}>
-              <Text style={[text.mono, lot.isExpired && styles.expired]}>
+              <Text
+                style={[
+                  text.mono,
+                  dead && styles.expired,
+                  passed && styles.passed,
+                ]}
+              >
                 {formatNumber(lot.quantity)} {unit}
               </Text>
               <Text
@@ -1544,14 +1584,11 @@ function ItemDetail(props: {
                   text.muted,
                   styles.grow,
                   styles.lotDate,
-                  lot.isExpired && styles.expired,
+                  dead && styles.expired,
+                  passed && styles.passed,
                 ]}
               >
-                {lot.expirationDate
-                  ? `${lot.isExpired ? 'périmé le' : 'jusqu’au'} ${formatDate(
-                      lot.expirationDate,
-                    )}`
-                  : 'non périssable'}
+                {lotDate(lot)}
               </Text>
               {lot.box ? (
                 <Pressable
@@ -1918,6 +1955,16 @@ const styles = StyleSheet.create({
     gap: space.m,
   },
   expired: { color: colors.danger },
+  passed: { color: colors.warning },
+  ddm: {
+    gap: space.xs,
+    padding: space.m,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.warning,
+  },
+  ddmTitle: { ...text.body, fontWeight: '700', color: colors.warning },
+  ddmDanger: { ...text.muted, color: colors.danger },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     backgroundColor: colors.bgElevated,

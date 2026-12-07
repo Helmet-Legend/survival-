@@ -1214,6 +1214,49 @@ describe('écrans', () => {
     expect(screen.getByText('Toutes les boîtes')).toBeTruthy();
   });
 
+  it('retient la contenance saisie au scanner pour les prochains scans', async () => {
+    const ctx = makeManager();
+    const db = await createVault(ctx.manager, content, {
+      masterPin: MASTER,
+      duressPin: DURESS,
+    });
+    const water = await new InventoryRepository(db).createItem(
+      { name: 'Eau de source', category: 'water', unit: 'L' },
+      { quantity: 16 },
+    );
+    await linkBarcode(db, '3254381055501', water.id);
+    db.close();
+    const scanSource = {
+      available: true,
+      scan: async () => [{ code: '3254381055501' }],
+    };
+    await render(
+      <AppRoot
+        manager={ctx.manager}
+        content={content}
+        scanSource={scanSource}
+      />,
+    );
+    await unlockWith(MASTER);
+    await screen.findByText('Autonomie du foyer');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
+    await fireEvent.press(
+      await screen.findByLabelText('Scanner des codes-barres'),
+    );
+    await fireEvent.press(await screen.findByText('Scanner un article'));
+    expect(
+      await screen.findByText(/^Quantité totale pour cet article/),
+    ).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Total ajouté (L)'), '8');
+    await fireEvent.press(
+      screen.getByLabelText('Ajouter au stock : Eau de source'),
+    );
+    expect(await screen.findByText(/complété : \+8 L/)).toBeTruthy();
+    // Deuxième scan : la contenance est connue, le total est prérempli.
+    await fireEvent.press(screen.getByText('Scanner un article'));
+    expect(await screen.findByText(/^1 × 8 L = 8 L\./)).toBeTruthy();
+  });
+
   it('ajoute tout le panier d’un coup, rangé dans la boîte retenue', async () => {
     const ctx = makeManager();
     const db = await createVault(ctx.manager, content, {
