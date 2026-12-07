@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 
-import { frToIso, isoToFr } from '../../lib/dates';
+import { frToIso, isoToFr, typeFrDate } from '../../lib/dates';
 import {
   CONTACTS_MAX,
   loadFamilyPlan,
@@ -369,9 +369,9 @@ function PlanForm(props: { initial: FamilyPlan; title: React.ReactNode }) {
         <Field
           label="Dernier exercice (JJ/MM/AAAA)"
           value={drill}
-          onChangeText={setDrill}
+          onChangeText={v => setDrill(prev => typeFrDate(prev, v))}
           placeholder="Ex : 15/03/2026"
-          keyboardType="numbers-and-punctuation"
+          keyboardType="number-pad"
           maxLength={10}
           error={errors.lastDrill}
           hint="Conseil : un exercice par an, sortir avec les sacs en moins de 5 minutes."

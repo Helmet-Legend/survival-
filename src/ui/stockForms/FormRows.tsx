@@ -15,6 +15,7 @@ import {
   View,
   type KeyboardTypeOptions,
 } from 'react-native';
+import { typeFrDate } from '../../lib/dates';
 import type { Icon } from '../icons';
 
 import { colors, radius, space, tint } from '../theme';
@@ -114,15 +115,6 @@ export function DateRow(props: {
   placeholder?: string;
 }) {
   const [focused, setFocused] = useState(false);
-  const format = (raw: string) => {
-    if (raw.length < props.value.length) {
-      return raw; // effacement : on ne réinsère rien
-    }
-    const digits = raw.replace(/\D/g, '').slice(0, 8);
-    return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
-      .filter(Boolean)
-      .join('/');
-  };
   return (
     <Row
       icon={props.icon}
@@ -136,7 +128,7 @@ export function DateRow(props: {
           accessibilityLabel={spoken(props.label)}
           accessibilityHint="Date au format jour, mois, année"
           value={props.value}
-          onChangeText={v => props.onChange(format(v))}
+          onChangeText={v => props.onChange(typeFrDate(props.value, v))}
           placeholder={props.placeholder ?? 'JJ/MM/AAAA'}
           placeholderTextColor={colors.textSubtle}
           selectionColor={props.color}
