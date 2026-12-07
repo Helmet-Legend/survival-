@@ -12,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ItemSummary } from '../../inventory';
-import { frToIso, isoToFr } from '../../lib/dates';
+import { frToIso, isoToFr, typeFrDate } from '../../lib/dates';
 import { normalizeBarcode } from '../../scanner/barcode';
 import {
   addScans,
@@ -677,8 +677,9 @@ function BasketRow(props: {
             <Field
               label="Péremption"
               value={expiry}
-              onChangeText={setExpiry}
+              onChangeText={v => setExpiry(prev => typeFrDate(prev, v))}
               keyboardType="number-pad"
+              maxLength={10}
               placeholder="JJ/MM/AAAA"
             />
           </View>

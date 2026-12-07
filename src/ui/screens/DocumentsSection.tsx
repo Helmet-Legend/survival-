@@ -53,7 +53,7 @@ import {
   importSummary,
   pdfPagesToKeep,
 } from '../../photo/pdfImport';
-import { frToIso, isoToFr } from '../../lib/dates';
+import { frToIso, isoToFr, typeFrDate } from '../../lib/dates';
 import { formatDate } from '../format';
 import { useSession } from '../session';
 import { colors, radius, space, text, type StatusTone } from '../theme';
@@ -497,9 +497,10 @@ function DocumentForm(props: {
       <Field
         label="Date d’expiration (JJ/MM/AAAA, facultatif)"
         value={expiresAt}
-        onChangeText={setExpiresAt}
+        onChangeText={v => setExpiresAt(prev => typeFrDate(prev, v))}
         placeholder="20/05/2031"
-        autoCapitalize="none"
+        keyboardType="number-pad"
+        maxLength={10}
         error={errors.expiresAt}
         hint={`Signalé « À renouveler » ${DOCUMENT_RENEW_DAYS} jours avant.`}
       />

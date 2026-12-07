@@ -76,6 +76,21 @@ export function frToIso(text: string): string | null {
   return isIsoDate(iso) ? iso : null;
 }
 
+/**
+ * Saisie d'une date JJ/MM/AAAA au clavier numérique : les barres s'ajoutent
+ * pendant la frappe (le pavé numérique n'en a pas). En effacement, le texte
+ * est laissé tel quel pour pouvoir retirer une barre.
+ */
+export function typeFrDate(previous: string, raw: string): string {
+  if (raw.length < previous.length) {
+    return raw;
+  }
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join('/');
+}
+
 /** `AAAA-MM-JJ` → `JJ/MM/AAAA`. */
 export function isoToFr(iso: string): string {
   const [y, m, d] = iso.split('-');
