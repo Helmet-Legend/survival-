@@ -55,6 +55,13 @@ export const CONDITIONS = [
   'unavailable',
 ] as const;
 export const ENERGY_BASES = ['per100g', 'perPortion'] as const;
+/**
+ * Date imprimée : « à consommer de préférence avant » (DDM, la qualité
+ * baisse mais l'aliment reste consommable) ou « à consommer jusqu'au »
+ * (DLC, à jeter après).
+ */
+export const DATE_KINDS = ['best_before', 'use_by'] as const;
+export type DateKind = (typeof DATE_KINDS)[number];
 export const WEIGHT_UNITS = ['kg', 'g'] as const;
 export const CAPACITY_UNITS = [
   'Wh',
@@ -113,6 +120,7 @@ export interface ItemAttributes {
   energyValue?: number;
   energyBasis?: (typeof ENERGY_BASES)[number];
   storage?: (typeof STORAGE)[number];
+  dateKind?: DateKind;
   // Animaux : ration journalière en grammes (ancienne saisie, sans animal
   // dans Mon foyer) et animaux qui mangent cet aliment (`all` ou identifiants
   // séparés par des virgules).
@@ -182,6 +190,7 @@ const ITEM_RULES: Record<keyof ItemAttributes, Rule> = {
   energyValue: { kind: 'number' },
   energyBasis: { kind: 'enum', values: ENERGY_BASES },
   storage: { kind: 'enum', values: STORAGE },
+  dateKind: { kind: 'enum', values: DATE_KINDS },
   dailyRation: { kind: 'number' },
   forPets: { kind: 'text', max: 400 },
   dosage: { kind: 'text', max: 120 },

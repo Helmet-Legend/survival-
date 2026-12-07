@@ -28,6 +28,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 11,
+    title: 'Conserves et scanner plus malins',
+    items: [
+      'Conserves, riz, pâtes, légumineuses : leur date est une date de préférence (DDM). Une fois passée, le lot s’affiche en orange « date dépassée, consommable », reste compté dans l’autonomie et part en premier.',
+      'Les produits frais gardent une date limite (DLC) : périmés en rouge, à jeter. Le type de date se choisit dans la fiche (« Date imprimée »).',
+      'Scanner : « Total ajouté » est prérempli avec la contenance lue sur l’étiquette (ex. bonbonne 8 L), puis retenue pour les scans suivants.',
+    ],
+  },
+  {
     id: 10,
     title: 'Scanner plus rapide, plantes utiles',
     items: [

@@ -120,14 +120,47 @@ export interface InventoryLot {
   box?: { id: string; labelNo: number };
 }
 
+/** Aliments longue conservation : leur date est une DDM par défaut. */
+const BEST_BEFORE_SUBTYPES = [
+  'canned',
+  'starch',
+  'cereal',
+  'freeze_dried',
+  'legume',
+];
+
+/**
+ * Vrai si la date des lots est une DDM (« de préférence avant ») : une fois
+ * dépassée, le lot reste consommable et compte dans le stock. Choix de la
+ * fiche, sinon déduit du type d'aliment (conserve, féculent, céréale,
+ * lyophilisé, légumineuse).
+ */
+export function isBestBefore(
+  item: Pick<InventoryItem, 'category' | 'subtype' | 'attributes'>,
+): boolean {
+  const kind = item.attributes.dateKind;
+  if (kind !== undefined) {
+    return kind === 'best_before';
+  }
+  return (
+    item.category === 'food' &&
+    item.subtype !== null &&
+    BEST_BEFORE_SUBTYPES.includes(item.subtype)
+  );
+}
+
 export interface ItemSummary extends InventoryItem {
   /** Somme de tous les lots, périmés compris. */
   totalQuantity: number;
-  /** Somme des lots non périmés. */
+  /** Somme des lots non périmés (DDM dépassée comprise). */
   usableQuantity: number;
   lotCount: number;
-  /** Prochaine péremption parmi les lots non périmés. */
+  /** Prochaine péremption parmi les lots dont la date n'est pas passée. */
   nextExpiration: string | null;
+  /** Date de préférence (DDM) et non date limite. */
+  bestBefore: boolean;
+  /** DDM dépassée sur au moins un lot : consommable, à manger en premier. */
+  bestBeforePassed: boolean;
 }
 
 export interface ItemFilter {
@@ -592,7 +625,8 @@ export class InventoryRepository {
   /** Articles avec leurs totaux, critiques d'abord puis par nom. */
   async listItems(filter: ItemFilter = {}): Promise<ItemSummary[]> {
     const where: string[] = [];
-    const params: SqlValue[] = [this.today(), this.today()];
+    const today = this.today();
+    const params: SqlValue[] = [today, today];
     if (filter.category !== undefined) {
       where.push('i.category = ?');
       params.push(filter.category);
@@ -614,7 +648,9 @@ export class InventoryRepository {
                                 THEN l.quantity END), 0) AS usable_quantity,
               COUNT(l.id) AS lot_count,
               MIN(CASE WHEN l.expiration_date >= ? AND l.quantity > 0
-                       THEN l.expiration_date END) AS next_expiration
+                       THEN l.expiration_date END) AS next_expiration,
+              MIN(CASE WHEN l.quantity > 0
+                       THEN l.expiration_date END) AS first_expiration
          FROM inventory_items AS i
          LEFT JOIN inventory_lots AS l ON l.item_id = i.id
         ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
@@ -624,14 +660,26 @@ export class InventoryRepository {
     );
     const needle = filter.query === undefined ? '' : fold(filter.query.trim());
     return rows
-      .map(row => ({
-        ...toItem(row),
-        totalQuantity: roundQuantity(Number(row.total_quantity)),
-        usableQuantity: roundQuantity(Number(row.usable_quantity)),
-        lotCount: Number(row.lot_count),
-        nextExpiration:
-          row.next_expiration === null ? null : String(row.next_expiration),
-      }))
+      .map(row => {
+        const item = toItem(row);
+        const bestBefore = isBestBefore(item);
+        const total = roundQuantity(Number(row.total_quantity));
+        return {
+          ...item,
+          totalQuantity: total,
+          usableQuantity: bestBefore
+            ? total
+            : roundQuantity(Number(row.usable_quantity)),
+          lotCount: Number(row.lot_count),
+          nextExpiration:
+            row.next_expiration === null ? null : String(row.next_expiration),
+          bestBefore,
+          bestBeforePassed:
+            bestBefore &&
+            row.first_expiration !== null &&
+            String(row.first_expiration) < today,
+        };
+      })
       .filter(item => needle === '' || fold(item.name).includes(needle));
   }
 
@@ -720,14 +768,16 @@ export class InventoryRepository {
     const wanted = validateQuantity(quantity);
     const today = this.today();
     return withTransaction(this.db, async () => {
-      await this.requireItem(itemId);
+      const item = await this.requireItem(itemId);
+      // DDM dépassée : le lot reste consommable (et part en premier).
+      const allowExpired = options.allowExpired === true || isBestBefore(item);
       const { rows } = await this.db.execute(
         `SELECT id, quantity, expiration_date, acquired_at, box_id, created_at
            FROM inventory_lots
           WHERE item_id = ? AND quantity > 0
             AND (? OR expiration_date IS NULL OR expiration_date >= ?)
           ORDER BY ${CONSUMPTION_ORDER}`,
-        [itemId, options.allowExpired === true ? 1 : 0, today],
+        [itemId, allowExpired ? 1 : 0, today],
       );
 
       const available = roundQuantity(
@@ -848,12 +898,24 @@ export class InventoryRepository {
           ORDER BY expiration_date`,
         [today],
       );
-      await this.db.execute(
-        `DELETE FROM inventory_lots
-          WHERE expiration_date IS NOT NULL AND expiration_date < ?`,
-        [today],
+      // Une DDM dépassée ne se jette pas : le lot reste consommable.
+      const { rows: items } = await this.db.execute(
+        `SELECT ${ITEM_COLUMNS} FROM inventory_items AS i`,
       );
-      const lots = rows.map(row => this.toLot(row));
+      const keep = new Set(
+        items
+          .map(toItem)
+          .filter(isBestBefore)
+          .map(i => i.id),
+      );
+      const lots = rows
+        .map(row => this.toLot(row))
+        .filter(lot => !keep.has(lot.itemId));
+      for (const lot of lots) {
+        await this.db.execute('DELETE FROM inventory_lots WHERE id = ?', [
+          lot.id,
+        ]);
+      }
       for (const lot of lots) {
         await this.record(lot.itemId, 'discard', -lot.quantity, 'manual');
       }
@@ -958,10 +1020,12 @@ export class InventoryRepository {
   }
 
   private async usableQuantity(itemId: string, today: string): Promise<number> {
+    const all = isBestBefore(await this.requireItem(itemId));
     const { rows } = await this.db.execute(
       `SELECT COALESCE(SUM(quantity), 0) AS q FROM inventory_lots
-        WHERE item_id = ? AND (expiration_date IS NULL OR expiration_date >= ?)`,
-      [itemId, today],
+        WHERE item_id = ?
+          AND (? OR expiration_date IS NULL OR expiration_date >= ?)`,
+      [itemId, all ? 1 : 0, today],
     );
     return roundQuantity(Number(rows[0].q));
   }
