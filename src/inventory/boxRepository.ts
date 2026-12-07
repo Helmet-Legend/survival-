@@ -222,6 +222,15 @@ export class BoxRepository {
     await withTransaction(this.db, () => this.move(itemId, null, id, quantity));
   }
 
+  /** Range un lot entier dans la boîte (lot tout juste ajouté au scanner). */
+  async putLot(id: string, lotId: string): Promise<void> {
+    await this.get(id);
+    await this.db.execute('UPDATE inventory_lots SET box_id = ? WHERE id = ?', [
+      id,
+      lotId,
+    ]);
+  }
+
   /** Sort `quantity` de l'article de la boîte (lots les plus proches d'abord). */
   async take(id: string, itemId: string, quantity: number): Promise<void> {
     await this.get(id);

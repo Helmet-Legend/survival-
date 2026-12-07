@@ -8,7 +8,7 @@
  * confirmée est prise dans les lots qui périment le plus tôt.
  */
 import { ScanBarcode, Trash2 } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ItemSummary } from '../../inventory';
@@ -48,14 +48,52 @@ import { useSession } from '../session';
 import { colors, radius, sizes, space, text } from '../theme';
 import { useLoader } from '../useLoader';
 import { HelpBubble } from '../help';
+import { loadScanBox, saveScanBox } from '../scanBox';
 
 interface Feedback {
   message: string;
   tone: 'ok' | 'error';
 }
 
+/** Saisie en cours d'une ligne du panier (pour « Tout ajouter »). */
+interface RowDraft {
+  amount: string;
+  expiry: string;
+}
+
+/** Quantité par défaut : le nombre d'articles, ou leur contenance connue. */
+function defaultAmountOf(linked: ItemSummary, count: number): number | null {
+  return linked.unit === 'unit'
+    ? count
+    : linked.packageSize !== null
+    ? count * linked.packageSize
+    : null;
+}
+
+/** Vérifie la saisie d'une ligne : le lot à ajouter, ou le message d'erreur. */
+export function lotFromRow(
+  linked: ItemSummary,
+  count: number,
+  draft: RowDraft,
+): { quantity: number; expirationDate: string | null } | string {
+  const typed = draft.amount.trim().replace(',', '.');
+  const quantity =
+    typed === '' ? defaultAmountOf(linked, count) : Number(typed);
+  if (quantity === null || !(quantity > 0)) {
+    return `Indiquez la quantité ajoutée (${itemUnitLabel(linked)}).`;
+  }
+  const expirationDate =
+    draft.expiry.trim() === '' ? null : frToIso(draft.expiry);
+  if (expirationDate === null && draft.expiry.trim() !== '') {
+    return 'Date invalide (JJ/MM/AAAA)';
+  }
+  return { quantity, expirationDate };
+}
+
 export function ScanScreen() {
-  const { db, repo, scanSource, productFetch } = useSession();
+  const { db, repo, boxes, scanSource, productFetch } = useSession();
+  // Saisies des lignes du panier, lues par « Tout ajouter au stock ».
+  const drafts = useRef(new Map<string, RowDraft>());
   const navigation = useNavigation();
   const [manual, setManual] = useState('');
   const [manualError, setManualError] = useState<string | null>(null);
@@ -67,18 +105,24 @@ export function ScanScreen() {
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
 
   const { data, error, reload } = useLoader(async () => {
-    const [online, basket, items, links] = await Promise.all([
-      loadOnlineLookup(db),
-      listBasket(db),
-      repo.listItems(),
-      Promise.all(
-        withdrawals.map(
-          async w =>
-            [w.code, (await getProduct(db, w.code))?.itemId ?? null] as const,
+    const [online, basket, items, boxList, savedBox, links] = await Promise.all(
+      [
+        loadOnlineLookup(db),
+        listBasket(db),
+        repo.listItems(),
+        boxes.list(),
+        loadScanBox(db),
+        Promise.all(
+          withdrawals.map(
+            async w =>
+              [w.code, (await getProduct(db, w.code))?.itemId ?? null] as const,
+          ),
         ),
-      ),
-    ]);
-    return { online, basket, items, links: new Map(links) };
+      ],
+    );
+    // Boîte retenue, si elle existe encore.
+    const box = boxList.some(b => b.id === savedBox) ? savedBox : null;
+    return { online, basket, items, boxList, box, links: new Map(links) };
   }, [withdrawals]);
 
   // Recherche en ligne des codes en attente, si elle est autorisée : à
@@ -120,7 +164,7 @@ export function ScanScreen() {
   if (data === null) {
     return <View style={styles.page}>{title}</View>;
   }
-  const { online, basket, items } = data;
+  const { online, basket, items, boxList, box } = data;
   const byId = new Map(items.map(i => [i.id, i]));
   const byName = new Map(items.map(i => [nameKey(i.name), i]));
   const waiting = basket.filter(
@@ -144,6 +188,63 @@ export function ScanScreen() {
       setBusy(false);
     }
   };
+
+  /** Ajoute un lot au stock, rangé dans la boîte choisie, et vide la ligne. */
+  const addEntry = async (
+    entry: BasketEntry,
+    linked: ItemSummary,
+    lot: { quantity: number; expirationDate: string | null },
+  ) => {
+    const added = await repo.addLot(linked.id, lot, { origin: 'scan' });
+    if (box !== null) {
+      await boxes.putLot(box, added.id);
+    }
+    await removeFromBasket(db, entry.code);
+    drafts.current.delete(entry.code);
+  };
+  const boxLabel =
+    box === null
+      ? ''
+      : ` (boîte N° ${boxList.find(b => b.id === box)?.labelNo ?? '?'})`;
+
+  const linkedRows = basket.flatMap(entry => {
+    const linked =
+      entry.product.itemId === null
+        ? undefined
+        : byId.get(entry.product.itemId);
+    return linked === undefined ? [] : [{ entry, linked }];
+  });
+  const addAll = () =>
+    run(async () => {
+      let added = 0;
+      let left = 0;
+      for (const { entry, linked } of linkedRows) {
+        const lot = lotFromRow(
+          linked,
+          entry.count,
+          drafts.current.get(entry.code) ?? {
+            amount: '',
+            expiry: entry.expiry ? isoToFr(entry.expiry) : '',
+          },
+        );
+        if (typeof lot === 'string') {
+          left++;
+          continue;
+        }
+        await addEntry(entry, linked, lot);
+        added++;
+      }
+      return {
+        tone: left > 0 && added === 0 ? 'error' : 'ok',
+        message:
+          `${added} article${added > 1 ? 's' : ''} ajouté${
+            added > 1 ? 's' : ''
+          } au stock${boxLabel}.` +
+          (left > 0
+            ? ` ${left} à compléter (quantité ou date) avant l’ajout.`
+            : ''),
+      };
+    });
 
   const queueWithdrawals = (codes: readonly string[]) =>
     setWithdrawals(current => {
@@ -394,27 +495,76 @@ export function ScanScreen() {
           ajout au stock, même sans réseau.
         </Text>
       ) : (
-        basket.map(entry => {
-          const linked =
-            entry.product.itemId === null
-              ? undefined
-              : byId.get(entry.product.itemId);
-          const match =
-            linked === undefined && entry.product.data.name
-              ? byName.get(nameKey(entry.product.data.name))
-              : undefined;
-          return (
-            <BasketRow
-              key={entry.code}
-              entry={entry}
-              online={online}
-              linked={linked}
-              match={match}
-              busy={busy}
-              run={run}
+        <>
+          {boxList.length > 0 ? (
+            <View style={styles.boxPick}>
+              <Text style={text.label}>Ranger les ajouts dans</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+              >
+                <Chip
+                  label="Hors boîte"
+                  selected={box === null}
+                  onPress={() =>
+                    run(async () => {
+                      await saveScanBox(db, null);
+                      return null;
+                    })
+                  }
+                />
+                {boxList.map(b => (
+                  <Chip
+                    key={b.id}
+                    label={`Boîte N° ${b.labelNo}`}
+                    selected={box === b.id}
+                    onPress={() =>
+                      run(async () => {
+                        await saveScanBox(db, b.id);
+                        return null;
+                      })
+                    }
+                  />
+                ))}
+              </ScrollView>
+              <Text style={text.subtle}>
+                Choix gardé pour les prochains scans.
+              </Text>
+            </View>
+          ) : null}
+          {linkedRows.length > 1 ? (
+            <Button
+              variant="primary"
+              label={`Tout ajouter au stock (${linkedRows.length})`}
+              disabled={busy}
+              onPress={addAll}
             />
-          );
-        })
+          ) : null}
+          {basket.map(entry => {
+            const linked =
+              entry.product.itemId === null
+                ? undefined
+                : byId.get(entry.product.itemId);
+            const match =
+              linked === undefined && entry.product.data.name
+                ? byName.get(nameKey(entry.product.data.name))
+                : undefined;
+            return (
+              <BasketRow
+                key={entry.code}
+                entry={entry}
+                online={online}
+                linked={linked}
+                match={match}
+                busy={busy}
+                run={run}
+                addEntry={addEntry}
+                onDraft={draft => drafts.current.set(entry.code, draft)}
+              />
+            );
+          })}
+        </>
       )}
     </ScrollView>
   );
@@ -556,8 +706,14 @@ function BasketRow(props: {
   match: ItemSummary | undefined;
   busy: boolean;
   run: (task: () => Promise<Feedback | null>) => Promise<void>;
+  addEntry: (
+    entry: BasketEntry,
+    linked: ItemSummary,
+    lot: { quantity: number; expirationDate: string | null },
+  ) => Promise<void>;
+  onDraft: (draft: RowDraft) => void;
 }) {
-  const { db, repo } = useSession();
+  const { db } = useSession();
   const navigation = useNavigation();
   const { entry, linked, match, run } = props;
   const { code, count, product } = entry;
@@ -571,6 +727,10 @@ function BasketRow(props: {
   const [picked, setChoice] = useState<CategoryChoice | null>(null);
   const choice = picked ?? defaultChoice(product);
   const [rowError, setRowError] = useState<string | null>(null);
+  const { onDraft } = props;
+  useEffect(() => {
+    onDraft({ amount, expiry });
+  }, [amount, expiry, onDraft]);
 
   const counter = (
     <Stepper
@@ -608,34 +768,18 @@ function BasketRow(props: {
   );
 
   if (linked !== undefined) {
-    // Quantité par défaut : le nombre d'articles, ou leur contenance connue.
-    const defaultAmount =
-      linked.unit === 'unit'
-        ? count
-        : linked.packageSize !== null
-        ? count * linked.packageSize
-        : null;
+    const defaultAmount = defaultAmountOf(linked, count);
     const unit = itemUnitLabel(linked);
     const addToStock = () => {
-      const typed = amount.trim().replace(',', '.');
-      const quantity = typed === '' ? defaultAmount : Number(typed);
-      if (quantity === null || !(quantity > 0)) {
-        setRowError(`Indiquez la quantité ajoutée (${unit}).`);
-        return;
-      }
-      const expirationDate = expiry.trim() === '' ? null : frToIso(expiry);
-      if (expirationDate === null && expiry.trim() !== '') {
-        setRowError('Date invalide (JJ/MM/AAAA)');
+      const lot = lotFromRow(linked, count, { amount, expiry });
+      if (typeof lot === 'string') {
+        setRowError(lot);
         return;
       }
       setRowError(null);
+      const quantity = lot.quantity;
       return run(async () => {
-        await repo.addLot(
-          linked.id,
-          { quantity, expirationDate },
-          { origin: 'scan' },
-        );
-        await removeFromBasket(db, code);
+        await props.addEntry(entry, linked, lot);
         return {
           tone: 'ok',
           message: `Stock de « ${linked.name} » complété : +${formatNumber(
@@ -827,4 +971,5 @@ const styles = StyleSheet.create({
     borderColor: colors.warning,
   },
   grow: { flex: 1, minWidth: 0 },
+  boxPick: { gap: space.xs },
 });

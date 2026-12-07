@@ -15,6 +15,7 @@ import { MEDICAL } from './fiches/medical';
 import { ORGANISATION } from './fiches/organisation';
 import { PROTECTION } from './fiches/protection';
 import { PREPARATION, RISQUES } from './fiches/preparation-risques';
+import { PLANTES } from './fiches/plantes';
 import { SURVIE } from './fiches/survie';
 import { URGENCES } from './fiches/urgences-courantes';
 import { ALIMENTATION, HYGIENE } from './fiches/vie-quotidienne';
@@ -26,6 +27,7 @@ export { GUIDE_FOLDERS } from './fiches/fiche';
 
 const ALL: BundledGuide[] = [
   ...SURVIE,
+  ...PLANTES,
   ...MEDICAL,
   ...EAU,
   ...COMMUNICATION,

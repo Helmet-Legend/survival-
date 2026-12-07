@@ -41,6 +41,7 @@ export const ALIMENTATION = [
       '- Pissenlit : feuilles et fleurs, crues ou cuites.',
       '- Mûres, framboises sauvages : fruits bien mûrs.',
       'Éviter les bords de route, les champs traités et les terrains pollués.',
+      'Pour aller plus loin : fiches « Plantes sauvages comestibles », « Plantes médicinales et autres usages » et « Plantes mortelles à connaître » (Autonomie en nature).',
     ],
     { priority: 'importante', sources: [REF.antipoison] },
   ),
