@@ -29,6 +29,7 @@ import {
   seedDecoyInventory,
 } from '../../src/inventory';
 import { addDays, localToday } from '../../src/lib/dates';
+import { linkBarcode } from '../../src/scanner/products';
 import { whileAway, type PhotoSource } from '../../src/photo/photoSource';
 import { randomBytes } from 'crypto';
 
@@ -1211,6 +1212,80 @@ describe('écrans', () => {
     await fireEvent.press(screen.getByLabelText('Ouvrir la boîte N° 1'));
     expect(await screen.findByLabelText('Riz, 4 kg')).toBeTruthy();
     expect(screen.getByText('Toutes les boîtes')).toBeTruthy();
+  });
+
+  it('ajoute tout le panier d’un coup, rangé dans la boîte retenue', async () => {
+    const ctx = makeManager();
+    const db = await createVault(ctx.manager, content, {
+      masterPin: MASTER,
+      duressPin: DURESS,
+    });
+    const repo = new InventoryRepository(db);
+    const beans = await repo.createItem(
+      {
+        name: 'Haricots',
+        category: 'food',
+        unit: 'unit',
+        caloriesPerUnit: 300,
+      },
+      { quantity: 1 },
+    );
+    const tuna = await repo.createItem(
+      { name: 'Thon', category: 'food', unit: 'unit', caloriesPerUnit: 200 },
+      { quantity: 1 },
+    );
+    await linkBarcode(db, '3017620422003', beans.id);
+    await linkBarcode(db, '96385074', tuna.id);
+    const boxes = new BoxRepository(db, { newId: () => 'boite-test' });
+    await boxes.create();
+    db.close();
+    const scanSource = {
+      available: true,
+      scan: async () => [
+        { code: '3017620422003' },
+        { code: '3017620422003' },
+        { code: '96385074' },
+      ],
+    };
+    await render(
+      <AppRoot
+        manager={ctx.manager}
+        content={content}
+        scanSource={scanSource}
+      />,
+    );
+    await unlockWith(MASTER);
+    await screen.findByText('Autonomie du foyer');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
+    await fireEvent.press(
+      await screen.findByLabelText('Scanner des codes-barres'),
+    );
+    await fireEvent.press(
+      await screen.findByLabelText('Scanner plusieurs articles à la suite'),
+    );
+    expect(await screen.findByText('Panier · 2')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Boîte N° 1' }));
+    // La date saisie sur une ligne est reprise par « Tout ajouter ».
+    const dates = screen.getAllByLabelText('Péremption');
+    await fireEvent.changeText(dates[0], '31122029');
+    await fireEvent.press(screen.getByText('Tout ajouter au stock (2)'));
+    expect(
+      await screen.findByText('2 articles ajoutés au stock (boîte N° 1).'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Panier · /)).toBeNull();
+
+    // Les lots ajoutés sont dans la boîte, la boîte reste choisie.
+    await fireEvent.press(screen.getByText('Scanner un article'));
+    expect(
+      await screen.findByRole('button', { name: 'Boîte N° 1', selected: true }),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Retour aux stocks'));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Boîtes' }),
+    );
+    await fireEvent.press(await screen.findByText('Boîte N° 1'));
+    expect(await screen.findByLabelText('Haricots, 2 pièce(s)')).toBeTruthy();
+    expect(screen.getByLabelText('Thon, 1 pièce(s)')).toBeTruthy();
   });
 
   it('réunit kit 72 h et matériel, coche à la main, exporte et imprime', async () => {

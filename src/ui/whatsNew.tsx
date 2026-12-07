@@ -28,6 +28,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 10,
+    title: 'Scanner plus rapide, plantes utiles',
+    items: [
+      'Scanner : « Tout ajouter au stock » ajoute tout le panier en un geste, et « Ranger les ajouts dans » met directement les produits dans une boîte (choix gardé pour les scans suivants).',
+      'Dates : tapez seulement les chiffres, les barres s’ajoutent toutes seules.',
+      'Trois nouvelles fiches (Autonomie en nature) : plantes sauvages comestibles, plantes médicinales et autres usages, plantes mortelles à connaître.',
+    ],
+  },
+  {
     id: 9,
     title: 'Plus clair, plus rapide',
     items: [

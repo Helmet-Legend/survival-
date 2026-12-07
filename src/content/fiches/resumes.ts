@@ -254,6 +254,12 @@ export const RESUMES: Record<string, string> = {
     'Préparer son itinéraire de retour avant de partir, et savoir quoi faire si l’on perd le chemin.',
 
   // Autonomie en nature
+  'plantes-comestibles':
+    'Ortie, pissenlit, plantain, châtaignes, noisettes, baies : les plantes communes faciles à reconnaître, comment les préparer et leurs sosies dangereux.',
+  'plantes-medicinales':
+    'Plantain sur les piqûres, thym contre la toux, tilleul pour dormir, écorce de bouleau pour le feu : usages traditionnels et leurs précautions.',
+  'plantes-mortelles':
+    'Ciguë, œnanthe, colchique, muguet, digitale, if : les plantes qui tuent, leurs sosies comestibles et que faire en cas d’ingestion.',
   'feu-allumer':
     'Un feu a besoin de combustible, d’oxygène et de chaleur : préparer amadou, petit bois et bûches avant d’allumer.',
   'feu-sans-allumettes':
