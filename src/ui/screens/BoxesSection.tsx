@@ -563,6 +563,9 @@ export function BoxesSection(props: {
     }
   };
 
+  // Explication : ouverte d’office tant qu’il n’y a aucune boîte.
+  const [guide, setGuide] = useState<boolean | null>(null);
+
   if (open !== null) {
     return (
       <>
@@ -581,10 +584,12 @@ export function BoxesSection(props: {
   const list = data ?? [];
   return (
     <>
-      <Text style={text.muted}>
-        Collez l’étiquette sur la boîte fermée : en la scannant, Fenrir affiche
-        son contenu.
-      </Text>
+      <BoxesGuide
+        open={guide ?? (data !== null && list.length === 0)}
+        onToggle={() =>
+          setGuide(!(guide ?? (data !== null && list.length === 0)))
+        }
+      />
       {feedback ? <Notice {...feedback} /> : null}
       {error ? <Notice tone="error" message={error} /> : null}
       <View style={styles.row}>
@@ -649,7 +654,99 @@ export function BoxesSection(props: {
   );
 }
 
+/** Étapes de l'explication « Comment ça marche ? ». */
+export const BOX_STEPS = [
+  'Créez une boîte : Fenrir lui donne un numéro (N° 1, N° 2…).',
+  'Choisissez ce qu’elle contient parmi votre stock. Un article peut être réparti entre plusieurs boîtes.',
+  'Imprimez l’étiquette (ou recopiez le numéro) et collez-la sur la boîte.',
+  'Plus tard, scannez l’étiquette : Fenrir affiche le contenu et la prochaine date de péremption, sans ouvrir la boîte.',
+] as const;
+
+export const BOX_GOOD_TO_KNOW = [
+  'Ranger en boîte ne change pas le stock : les articles restent comptés dans l’autonomie.',
+  'Au scanner de codes-barres, « Ranger les ajouts dans » met vos achats directement dans une boîte.',
+  'Une boîte qui contient un produit périmé ou bientôt périmé est signalée dans la liste.',
+  'L’étiquette ne porte que le numéro, jamais le contenu.',
+  'Supprimer une boîte ne supprime pas ce qu’elle contient.',
+] as const;
+
+function BoxesGuide(props: { open: boolean; onToggle: () => void }) {
+  return (
+    <View style={styles.guide}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: props.open }}
+        onPress={props.onToggle}
+        style={({ pressed }) => [styles.guideHead, pressed && styles.pressed]}
+      >
+        <View style={styles.grow}>
+          <Text style={text.h3}>À quoi servent les boîtes ?</Text>
+          <Text style={text.muted}>
+            Savoir ce qu’il y a dans une caisse fermée, sans l’ouvrir.
+          </Text>
+        </View>
+        <Text style={styles.guideToggle}>
+          {props.open ? 'Masquer' : 'Comment ça marche ?'}
+        </Text>
+      </Pressable>
+      {props.open ? (
+        <>
+          {BOX_STEPS.map((step, i) => (
+            <View key={step} style={styles.step2}>
+              <View style={styles.stepNo}>
+                <Text style={styles.stepNoText}>{i + 1}</Text>
+              </View>
+              <Text style={[text.body, styles.grow]}>{step}</Text>
+            </View>
+          ))}
+          <Text style={styles.goodTitle}>Bon à savoir</Text>
+          {BOX_GOOD_TO_KNOW.map(line => (
+            <View key={line} style={styles.good}>
+              <Text style={styles.dot}>•</Text>
+              <Text style={[text.muted, styles.grow]}>{line}</Text>
+            </View>
+          ))}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  guide: {
+    gap: space.m,
+    padding: space.m,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: `${BOX_COLOR}66`,
+    backgroundColor: colors.surface,
+  },
+  guideHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    minHeight: 44,
+  },
+  guideToggle: { color: BOX_COLOR, fontSize: 14, fontWeight: '700' },
+  step2: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  stepNo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: `${BOX_COLOR}26`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNoText: { color: BOX_COLOR, fontWeight: '800', fontSize: 15 },
+  goodTitle: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  good: { flexDirection: 'row', gap: space.s },
+  dot: { color: BOX_COLOR, fontSize: 15 },
   form: { gap: space.m },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   grow: { flex: 1, minWidth: 0 },

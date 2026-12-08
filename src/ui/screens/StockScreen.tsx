@@ -107,6 +107,9 @@ import { BAG_COLOR, BagHeader, BagsSection } from './BagsSection';
 import { BOX_COLOR, BoxesSection } from './BoxesSection';
 import { DocumentsSection, documentStatus } from './DocumentsSection';
 import { HelpBubble } from '../help';
+import { setFiltered, WaterFilterPanel } from './WaterFilterPanel';
+import { filterUsage, isWaterFilter } from '../../resilience/reserves';
+import { isDrinkable } from '../../resilience/resilienceCalculator';
 
 type Feedback = {
   message: string;
@@ -177,9 +180,11 @@ function optionalNumber(value: string): number | null {
 /** Gravité d'un état, pour trier « À surveiller » : le plus urgent d'abord. */
 const STATE_RANK: Record<string, number> = {
   'Lot périmé': 0,
-  'Date dépassée': 1,
-  'Bientôt périmé': 2,
-  'Sous le minimum': 3,
+  'À remplacer': 1,
+  'Date dépassée': 2,
+  'Bientôt périmé': 3,
+  'Filtre à changer': 4,
+  'Sous le minimum': 5,
 };
 
 function itemState(
@@ -192,6 +197,15 @@ function itemState(
   if (item.bestBeforePassed) {
     // DDM dépassée : encore consommable, à manger en premier.
     return { tone: 'warn', label: 'Date dépassée' };
+  }
+  // Filtre à eau usé ou presque : à remplacer.
+  const usage = isWaterFilter(item)
+    ? filterUsage(item, item.usableQuantity)
+    : null;
+  if (usage !== null && usage.state !== 'ok') {
+    return usage.state === 'spent'
+      ? { tone: 'danger', label: 'À remplacer' }
+      : { tone: 'warn', label: 'Filtre à changer' };
   }
   if (item.minStock !== null && item.usableQuantity < item.minStock) {
     return { tone: 'warn', label: 'Sous le minimum' };
@@ -1326,6 +1340,35 @@ function ItemDetail(props: {
       ? 0
       : totalQuantity(addCount, item.packageSize, container !== null);
   const navigation = useNavigation();
+  // Eau à traiter : retirée « filtrée avec » un filtre, dont le compteur
+  // avance d'autant.
+  const rawWater = item.category === 'water' && !isDrinkable(item.attributes);
+  const [filters, setFilters] = useState<ItemSummary[]>([]);
+  const [filterWith, setFilterWith] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rawWater) {
+      return;
+    }
+    let live = true;
+    repo
+      .listItems({ category: 'energy', bag: 'none' })
+      .then(list => {
+        if (live) {
+          setFilters(
+            list.filter(i => {
+              const u = isWaterFilter(i)
+                ? filterUsage(i, i.usableQuantity)
+                : null;
+              return u !== null && u.state !== 'spent';
+            }),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [repo, rawWater, props.lots]);
 
   const [confirm, setConfirm] = useState<
     { kind: 'item' } | { kind: 'lot'; lotId: string } | null
@@ -1395,6 +1438,15 @@ function ItemDetail(props: {
   const consume = async (amount: number) => {
     try {
       const result = await repo.consume(item.id, amount);
+      const filter = filters.find(f => f.id === filterWith);
+      if (filter !== undefined) {
+        await setFiltered(
+          repo,
+          filter,
+          (filter.attributes.filteredLiters ?? 0) +
+            (item.unit === 'mL' ? amount / 1000 : amount),
+        );
+      }
       const parts = result.taken.map(
         t =>
           `${formatNumber(t.quantity)} ${unit} ${
@@ -1476,6 +1528,13 @@ function ItemDetail(props: {
   return (
     <View style={styles.detail}>
       {summary ? <Text style={styles.summary}>{summary}</Text> : null}
+      {isWaterFilter(item) ? (
+        <WaterFilterPanel
+          item={item}
+          count={usable}
+          onChanged={message => props.onChanged({ message, tone: 'ok' })}
+        />
+      ) : null}
       {facts.map(([label, value]) => (
         <View key={label} style={styles.fact}>
           <Text style={text.subtle}>{label}</Text>
@@ -1754,6 +1813,24 @@ function ItemDetail(props: {
               void consume(item.packageSize ?? 0);
             }}
           />
+        ) : null}
+        {filters.length > 0 ? (
+          <View style={styles.wrap}>
+            <Text style={text.subtle}>Filtrée avec :</Text>
+            {filters.map(f => (
+              <Chip
+                key={f.id}
+                label={f.name}
+                selected={filterWith === f.id}
+                onPress={() => setFilterWith(f.id)}
+              />
+            ))}
+            <Chip
+              label="Sans filtre"
+              selected={filterWith === null}
+              onPress={() => setFilterWith(null)}
+            />
+          </View>
         ) : null}
         <MeasureRow
           icon={QuantityIcon}
