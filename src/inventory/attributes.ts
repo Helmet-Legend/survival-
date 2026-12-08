@@ -138,6 +138,9 @@ export interface ItemAttributes {
   nextServiceAt?: string;
   capacityValue?: number;
   capacityUnit?: (typeof CAPACITY_UNITS)[number];
+  // Filtre à eau : litres déjà filtrés depuis sa mise en service.
+  filteredLiters?: number;
+  filterSince?: string;
   weightDims?: string;
   // Combustibles : usage et consommation par jour (kg ou L), pour le
   // logement (chauffage) ou par personne (cuisson).
@@ -201,6 +204,8 @@ const ITEM_RULES: Record<keyof ItemAttributes, Rule> = {
   lastServiceAt: { kind: 'date' },
   nextServiceAt: { kind: 'date' },
   capacityValue: { kind: 'number' },
+  filteredLiters: { kind: 'number' },
+  filterSince: { kind: 'date' },
   capacityUnit: { kind: 'enum', values: CAPACITY_UNITS },
   fuelUse: { kind: 'enum', values: FUEL_USES },
   dailyUse: { kind: 'number' },

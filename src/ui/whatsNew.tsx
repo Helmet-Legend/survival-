@@ -28,6 +28,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 12,
+    title: 'Eau et filtre en clair',
+    items: [
+      'Accueil : touchez la case « eau » pour voir l’eau potable, l’eau à filtrer (pluie, cuve) et ce que vos filtres peuvent encore filtrer.',
+      'Filtre à eau : sa fiche compte les litres filtrés (« J’ai filtré ») et prévient quand il est à changer. Retirer de l’eau à traiter « filtrée avec » le filtre l’ajoute tout seul.',
+      'Croquettes : le poids d’un sac est en kg par défaut, ou lu dans le nom (« 7,5 kg »).',
+      'Boîtes : une explication pas à pas, en haut du dossier Boîtes.',
+    ],
+  },
+  {
     id: 11,
     title: 'Conserves et scanner plus malins',
     items: [

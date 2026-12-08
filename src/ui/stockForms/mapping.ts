@@ -15,12 +15,13 @@ import type {
 import { MANUAL_CALIBER } from '../../inventory/armoryRepository';
 import { isBestBefore } from '../../inventory/inventoryRepository';
 import type { ItemAttributes } from '../../inventory/attributes';
-import { PET_FOOD_SUBTYPES } from '../../inventory/petFood';
+import { isSuspectBagWeight, PET_FOOD_SUBTYPES } from '../../inventory/petFood';
 import { frToIso, isoToFr } from '../../lib/dates';
 import { parseDecimal } from '../format';
 import {
   FORMS,
   IS_FUEL,
+  petBagWeight,
   unitOptionFor,
   WATER_TREATED,
   type Values,
@@ -79,6 +80,33 @@ function checkCommon(values: Values): void {
   }
 }
 
+/**
+ * Poids d'un sac de nourriture pour animaux : kg par défaut, lu dans le nom
+ * s'il n'est pas saisi ; « 7,5 g » est refusé (le kg avait été oublié).
+ */
+function petWeight(
+  values: Values,
+  petFood: boolean,
+): Pick<ItemAttributes, 'unitWeight' | 'unitWeightUnit'> {
+  number(values, 'unitWeight');
+  if (!petFood) {
+    return {};
+  }
+  const weight = petBagWeight(values);
+  if (
+    text(values, 'unitWeight') !== undefined &&
+    weight.unitWeight !== undefined &&
+    isSuspectBagWeight(weight.unitWeight, weight.unitWeightUnit ?? 'g')
+  ) {
+    const shown = String(weight.unitWeight).replace('.', ',');
+    throw new FormError(
+      'unitWeight',
+      `Un sac de ${shown} g ? Choisissez kg pour ${shown} kg.`,
+    );
+  }
+  return weight;
+}
+
 export interface ItemDraft {
   input: ItemInput;
   /** Premier lot (création seulement). */
@@ -124,11 +152,15 @@ export function toItemDraft(
     treatment: text(values, 'treatment') as ItemAttributes['treatment'],
     treatedAt: WATER_TREATED(values) ? date(values, 'treatedAt') : undefined,
     checkedAt: date(values, 'checkedAt'),
-    unitWeight: number(values, 'unitWeight'),
-    unitWeightUnit:
-      text(values, 'unitWeight') !== undefined
-        ? ((text(values, 'unitWeightUnit') ?? 'g') as 'g' | 'kg')
-        : undefined,
+    ...(category === 'pets'
+      ? petWeight(values, petFood)
+      : {
+          unitWeight: number(values, 'unitWeight'),
+          unitWeightUnit:
+            text(values, 'unitWeight') !== undefined
+              ? ((text(values, 'unitWeightUnit') ?? 'g') as 'g' | 'kg')
+              : undefined,
+        }),
     energyValue: number(values, 'energyValue'),
     energyBasis:
       text(values, 'energyValue') !== undefined
@@ -162,6 +194,9 @@ export function toItemDraft(
         ? ((text(values, 'peakUnit') ?? 'W') as ItemAttributes['peakUnit'])
         : undefined,
     capacityValue: number(values, 'capacityValue'),
+    // Compteur du filtre à eau (fiche du stock) : gardé tel quel.
+    filteredLiters: number(values, 'filteredLiters'),
+    filterSince: text(values, 'filterSince'),
     capacityUnit:
       text(values, 'capacityValue') !== undefined
         ? ((text(values, 'capacityUnit') ??
@@ -318,7 +353,9 @@ export function valuesFromItem(item: InventoryItem): Values {
     treatedAt: fr(a.treatedAt),
     checkedAt: fr(a.checkedAt),
     unitWeight: str(a.unitWeight),
-    unitWeightUnit: a.unitWeightUnit ?? 'g',
+    filteredLiters: str(a.filteredLiters),
+    filterSince: a.filterSince ?? '',
+    unitWeightUnit: a.unitWeightUnit ?? (item.category === 'pets' ? 'kg' : 'g'),
     energyValue: str(a.energyValue),
     energyBasis: a.energyBasis ?? 'per100g',
     storage: a.storage ?? '',

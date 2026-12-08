@@ -92,6 +92,7 @@ import { useAlerts } from '../useAlerts';
 import { useLoader } from '../useLoader';
 import { backupAge, getBackupStatus } from '../../backup/lastBackup';
 import { HelpBubble } from '../help';
+import { WaterCard, waterLines } from './WaterCard';
 import { WhatsNewBubble } from '../whatsNew';
 import { DraftBanner } from '../formDraft';
 import {
@@ -107,6 +108,8 @@ export function HomeScreen() {
   const { db, repo, documents, bags, battery } = useSession();
   const phone = useBattery(battery);
   const [phoneOpen, setPhoneOpen] = useState(false);
+  // Détail de l'eau (case « eau ») : potable, à filtrer, filtre.
+  const [waterOpen, setWaterOpen] = useState(false);
   const navigation = useNavigation();
   const { alerts: officialAlerts } = useAlerts();
   const { data, error } = useLoader(async () => {
@@ -167,6 +170,7 @@ export function HomeScreen() {
       incompleteFood,
       energy,
       reserves: reserveLines(treatment, fuels),
+      treatment,
       readiness,
       plan,
       share,
@@ -362,11 +366,16 @@ export function HomeScreen() {
             color={colors.water}
             value={`${report.water.days} j`}
             unit="eau"
-            sub={`${compact(report.water.available)} L`}
+            sub={`${compact(report.water.available)} L ${
+              waterOpen ? '▴' : '▾'
+            }`}
             accessibilityLabel={`Eau disponible : ${formatNumber(
               report.water.available,
-            )} L, ${report.water.days} j d’autonomie`}
-            onPress={() => navigation.goTo('stock', { category: 'water' })}
+            )} L, ${report.water.days} j d’autonomie. ${
+              waterOpen ? 'Masquer' : 'Afficher'
+            } le détail de l’eau`}
+            expanded={waterOpen}
+            onPress={() => setWaterOpen(o => !o)}
           />
           <Stat
             icon={FoodIcon}
@@ -405,6 +414,20 @@ export function HomeScreen() {
             onPress={() => navigation.goTo('stock', { category: 'power' })}
           />
         </View>
+        {waterOpen ? (
+          <WaterCard
+            {...waterLines({
+              potable: report.water.available,
+              potableDays: report.water.days,
+              members,
+              dailyNeed: report.water.dailyNeed,
+              targetDays,
+              treatment: data.treatment,
+            })}
+            unknown={data.treatment.unknown}
+            onOpenStock={() => navigation.goTo('stock', { category: 'water' })}
+          />
+        ) : null}
         {data.pets.length > 0 ? (
           <Pressable
             accessibilityRole="button"
@@ -917,14 +940,23 @@ function Stat(props: {
   sub: string;
   accessibilityLabel: string;
   onPress: () => void;
+  /** Case qui déplie un détail (eau) : ouverte ou non. */
+  expanded?: boolean;
 }) {
   const Icon = props.icon;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={
+        props.expanded === undefined ? undefined : { expanded: props.expanded }
+      }
       onPress={props.onPress}
-      style={({ pressed }) => [styles.stat, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.stat,
+        props.expanded && styles.statOpen,
+        pressed && styles.pressed,
+      ]}
     >
       <Icon color={props.color} size={20} strokeWidth={2} />
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
@@ -1166,6 +1198,12 @@ const styles = StyleSheet.create({
   statSub: { fontSize: 14, fontWeight: '700' },
   calc: { fontSize: 12 },
   reserves: { gap: 2, paddingTop: space.xs },
+  statOpen: {
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.cyan,
+    backgroundColor: colors.surfaceRaised,
+  },
   reserveText: { color: colors.textMuted, fontSize: 13, fontWeight: '600' },
   share: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   shareDot: {

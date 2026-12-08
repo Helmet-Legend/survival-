@@ -32,6 +32,31 @@ export function isPetFood(item: Pick<PetFoodItem, 'category' | 'subtype'>) {
   );
 }
 
+/**
+ * Sous ce poids en grammes, un « sac / paquet » est une saisie en kg restée
+ * sur g (7,5 g pour un sac de 7,5 kg) : aucun aliment ne se vend ainsi.
+ */
+export const SUSPECT_BAG_GRAMS = 25;
+
+/** Poids d'un sac en kg ou g lu dans un nom (« Friskies 7,5 kg »). */
+export function weightFromName(
+  name: string | null | undefined,
+): { value: number; unit: 'g' | 'kg' } | null {
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i.exec(name ?? '');
+  if (m === null) {
+    return null;
+  }
+  const value = Number(m[1].replace(',', '.'));
+  return value > 0
+    ? { value, unit: m[2].toLowerCase() === 'kg' ? 'kg' : 'g' }
+    : null;
+}
+
+/** Poids d'un sac saisi en g alors qu'il était manifestement en kg. */
+export function isSuspectBagWeight(value: number, unit: 'g' | 'kg') {
+  return unit === 'g' && value > 0 && value < SUSPECT_BAG_GRAMS;
+}
+
 /** Quantité en grammes, ou null si elle ne peut pas être convertie. */
 export function petFoodGrams(item: PetFoodItem, quantity: number) {
   if (item.unit === 'kg') {
@@ -42,7 +67,11 @@ export function petFoodGrams(item: PetFoodItem, quantity: number) {
   }
   const a = item.attributes;
   if (item.unit === 'unit' && a?.unitWeight !== undefined) {
-    return quantity * a.unitWeight * (a.unitWeightUnit === 'kg' ? 1000 : 1);
+    // Anciennes fiches : « 7,5 » resté sur g compte pour 7,5 kg.
+    const kg =
+      a.unitWeightUnit === 'kg' ||
+      isSuspectBagWeight(a.unitWeight, a.unitWeightUnit ?? 'g');
+    return quantity * a.unitWeight * (kg ? 1000 : 1);
   }
   return null;
 }

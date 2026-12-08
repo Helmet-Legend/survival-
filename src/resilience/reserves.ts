@@ -44,8 +44,66 @@ export interface WaterTreatmentReport {
   hasTreatment: boolean;
 }
 
-export function isWaterTreatment(item: ItemSummary): boolean {
+export function isWaterTreatment(
+  item: Pick<ItemSummary, 'category' | 'subtype'>,
+): boolean {
   return item.category === 'energy' && item.subtype === WATER_TREATMENT_SUBTYPE;
+}
+
+/** Pastilles et comprimés : décomptés à la pièce, sans compteur de litres. */
+const TABLETS = /pastille|comprim|tablet|micropur|aquatab/i;
+
+/** Filtre à eau (pas des pastilles) : son compteur de litres s'affiche. */
+export function isWaterFilter(
+  item: Pick<ItemSummary, 'category' | 'subtype' | 'name'>,
+): boolean {
+  return isWaterTreatment(item) && !TABLETS.test(item.name);
+}
+
+/** Part de la capacité au-delà de laquelle le filtre est « à changer bientôt ». */
+export const FILTER_SOON = 0.8;
+
+export interface FilterUsage {
+  /** Capacité totale en litres (capacité × nombre de filtres). */
+  capacity: number;
+  /** Litres déjà filtrés. */
+  filtered: number;
+  /** Litres qu'il peut encore filtrer. */
+  left: number;
+  /** Part utilisée, de 0 à 1 (ou plus). */
+  ratio: number;
+  state: 'ok' | 'soon' | 'spent';
+}
+
+/**
+ * Usure d'un filtre à eau de capacité connue en litres : ce qu'il a filtré
+ * et ce qu'il peut encore filtrer. Null pour les pastilles comptées à la
+ * pièce ou un filtre sans capacité.
+ */
+export function filterUsage(
+  item: Pick<ItemSummary, 'category' | 'subtype' | 'attributes'>,
+  count: number,
+): FilterUsage | null {
+  const a = item.attributes;
+  if (
+    !isWaterTreatment(item) ||
+    a.capacityUnit !== 'L' ||
+    a.capacityValue === undefined ||
+    a.capacityValue <= 0 ||
+    count <= 0
+  ) {
+    return null;
+  }
+  const capacity = a.capacityValue * count;
+  const filtered = a.filteredLiters ?? 0;
+  const ratio = filtered / capacity;
+  return {
+    capacity,
+    filtered,
+    left: Math.max(0, capacity - filtered),
+    ratio,
+    state: ratio >= 1 ? 'spent' : ratio >= FILTER_SOON ? 'soon' : 'ok',
+  };
 }
 
 export function computeWaterTreatment(
@@ -63,15 +121,15 @@ export function computeWaterTreatment(
     if (item.attributes.condition === 'unavailable') {
       continue;
     }
-    hasTreatment = true;
-    const value = item.attributes.capacityValue;
-    if (
-      item.attributes.capacityUnit === 'L' &&
-      value !== undefined &&
-      value > 0
-    ) {
-      capacityLiters += value * item.usableQuantity;
+    const usage = filterUsage(item, item.usableQuantity);
+    if (usage !== null) {
+      // Filtre usé : il ne traite plus rien.
+      if (usage.state !== 'spent') {
+        hasTreatment = true;
+        capacityLiters += usage.left;
+      }
     } else {
+      hasTreatment = true;
       unknown.push(item.name);
     }
   }

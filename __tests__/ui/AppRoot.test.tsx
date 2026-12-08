@@ -1675,16 +1675,22 @@ describe('écrans', () => {
   it('retire une unité en un geste et règle l’eau à 2 L', async () => {
     await openApp();
     expect(
-      screen.getByLabelText('Eau disponible : 30 L, 10 j d’autonomie'),
+      screen.getByLabelText(/^Eau disponible : 30 L, 10 j d’autonomie/),
     ).toBeTruthy();
     expect(screen.queryByLabelText(/périmé. Ouvrir le stock/)).toBeNull();
+    // La case « eau » déplie le détail : potable, à filtrer, filtre.
+    await fireEvent.press(
+      screen.getByLabelText(/^Eau disponible : 30 L, 10 j d’autonomie/),
+    );
+    expect(await screen.findByText('Eau potable')).toBeTruthy();
+    expect(screen.getByText('Voir l’eau dans Stocks')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Réglages'));
     await fireEvent.press(await screen.findByText('Mon foyer et hypothèses'));
     await fireEvent.press(await screen.findByText('2 L'));
     await fireEvent.press(screen.getByRole('tab', { name: 'Accueil' }));
     expect(
-      await screen.findByLabelText('Eau disponible : 30 L, 15 j d’autonomie'),
+      await screen.findByLabelText(/^Eau disponible : 30 L, 15 j d’autonomie/),
     ).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Stocks' }));
@@ -1799,7 +1805,7 @@ describe('écrans', () => {
     await fireEvent.press(await screen.findByText('2 L'));
     await fireEvent.press(screen.getByLabelText('Retour à l’accueil'));
     expect(
-      await screen.findByLabelText('Eau disponible : 30 L, 15 j d’autonomie'),
+      await screen.findByLabelText(/^Eau disponible : 30 L, 15 j d’autonomie/),
     ).toBeTruthy();
     await fireEvent.press(
       screen.getByLabelText('SOS : ouvrir l’écran Urgence'),
@@ -2753,7 +2759,7 @@ describe('écrans', () => {
   it('affiche les vraies quantités sur l’accueil, les stocks et les guides', async () => {
     await openApp();
     expect(
-      screen.getByLabelText('Eau disponible : 30 L, 10 j d’autonomie'),
+      screen.getByLabelText(/^Eau disponible : 30 L, 10 j d’autonomie/),
     ).toBeTruthy();
     expect(
       screen.getByLabelText(

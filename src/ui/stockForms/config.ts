@@ -18,6 +18,7 @@ import { CATEGORY_COLORS, CATEGORY_ICONS } from '../format';
 import {
   PET_FOOD_SUBTYPES,
   petFoodDays,
+  weightFromName,
   petFoodLabel,
 } from '../../inventory/petFood';
 import { knownPets } from '../../resilience/pets';
@@ -813,7 +814,8 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
         unitKey: 'unitWeightUnit',
         label: 'Poids d’un sac / paquet',
         icon: WeightIcon,
-        units: options('unitWeightUnit', [o('g', 'g'), o('kg', 'kg')]),
+        // Les sacs se vendent au kilo : kg d'abord (7,5 g restait possible).
+        units: options('unitWeightUnit', [o('kg', 'kg'), o('g', 'g')]),
         placeholder: 'Ex : 12',
         visible: v => isPetFoodType(v) && v.unit === 'package',
       },
@@ -938,7 +940,7 @@ export const FORMS: Record<ItemCategory, FormConfig> = {
         type: 'measure',
         key: 'capacityValue',
         unitKey: 'capacityUnit',
-        label: 'Autonomie / Capacité (filtre : litres restants)',
+        label: 'Autonomie / Capacité (filtre : litres, d’après la notice)',
         icon: BatteryIcon,
         units: options('capacityUnit', [
           o('Wh', 'Wh'),
@@ -1289,6 +1291,30 @@ export const COMMON_CALIBERS = [
   '7,62×39',
 ] as const;
 
+/**
+ * Poids d'un sac de la fiche Animaux : saisi (kg par défaut), sinon lu dans
+ * le nom (« Friskies 7,5 kg »).
+ */
+export function petBagWeight(values: Values): {
+  unitWeight?: number;
+  unitWeightUnit?: 'g' | 'kg';
+} {
+  const n = Number((values.unitWeight ?? '').replace(',', '.'));
+  if (values.unitWeight && Number.isFinite(n) && n > 0) {
+    return {
+      unitWeight: n,
+      unitWeightUnit: values.unitWeightUnit === 'g' ? 'g' : 'kg',
+    };
+  }
+  if (values.unit !== 'package') {
+    return {};
+  }
+  const named = weightFromName(values.name);
+  return named === null
+    ? {}
+    : { unitWeight: named.value, unitWeightUnit: named.unit };
+}
+
 /** Croquettes ou pâtée (fiche Animaux). */
 function isPetFoodType(v: Values): boolean {
   return PET_FOOD_SUBTYPES.includes(v.subtype);
@@ -1313,9 +1339,7 @@ function petFoodHint(values: Values): string | null {
     attributes: {
       dailyRation: read('dailyRation'),
       forPets: values.forPets || undefined,
-      unitWeight: read('unitWeight'),
-      unitWeightUnit:
-        values.unitWeightUnit === 'kg' ? ('kg' as const) : ('g' as const),
+      ...petBagWeight(values),
     },
   };
   if (knownPets().length === 0 && item.attributes.dailyRation === undefined) {
