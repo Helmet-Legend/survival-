@@ -126,6 +126,7 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { StockScreen } from './screens/StockScreen';
 import { PrivacyScreen } from './screens/PrivacyScreen';
+import { TutorialScreen } from './screens/TutorialScreen';
 import { SyncScreen } from './screens/SyncScreen';
 import { StockFormScreen } from './stockForms/StockFormScreen';
 import { SessionContext, type BackupCrypto, type Session } from './session';
@@ -614,6 +615,8 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
                   <SyncScreen />
                 ) : overlay === 'privacy' ? (
                   <PrivacyScreen />
+                ) : overlay === 'tutorial' ? (
+                  <TutorialScreen />
                 ) : overlay === 'preparation' ? (
                   <KitScreen />
                 ) : overlay === 'calculators' ? (

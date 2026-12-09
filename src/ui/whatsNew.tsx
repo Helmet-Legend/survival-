@@ -28,6 +28,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 13,
+    title: 'Didacticiel',
+    items: [
+      'Réglages › Didacticiel : toutes les fonctions de Fenrir en tuiles. Touchez-en une pour savoir à quoi elle sert et comment s’en servir, étape par étape, puis ouvrez l’écran d’un appui.',
+    ],
+  },
+  {
     id: 12,
     title: 'Eau et filtre en clair',
     items: [
