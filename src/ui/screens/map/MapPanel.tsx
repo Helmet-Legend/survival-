@@ -104,14 +104,25 @@ export function MapPanel(props: {
   const session = useSession();
   const { tiles } = session;
   const { setView } = props;
+  // Zones et points : chacun peut échouer sans masquer la carte.
   const { data, reload } = useLoader(async () => {
-    const [areas, bytes, points] = await Promise.all([
-      tiles.listAreas(),
-      tiles.storedBytes(),
-      loadAllPoints(session),
+    const failed: string[] = [];
+    const [areas, points] = await Promise.all([
+      tiles.listAreas().catch(() => {
+        failed.push('zones');
+        return [];
+      }),
+      loadAllPoints(session).catch(() => {
+        failed.push('points');
+        return [];
+      }),
     ]);
-    return { areas, bytes, points };
+    return { areas, points, failed };
   });
+  // Place occupée : à part, pour ne jamais retarder l'affichage.
+  const { data: bytes, reload: reloadBytes } = useLoader(() =>
+    tiles.storedBytes().catch(() => 0),
+  );
   const view =
     props.view ??
     (data ? firstView(props.here, data.areas, data.points) : null);
@@ -190,7 +201,7 @@ export function MapPanel(props: {
       control.current = null;
       setProgress(null);
       refreshTiles();
-      await reload();
+      await Promise.all([reload(), reloadBytes()]);
     }
   };
 
@@ -411,6 +422,14 @@ export function MapPanel(props: {
       </Text>
       {props.gpsError ? <Notice tone="error" message={props.gpsError} /> : null}
       {notice ? <Notice tone={notice.tone} message={notice.message} /> : null}
+      {data && data.failed.length > 0 ? (
+        <Notice
+          tone="error"
+          message={`Impossible de lire les ${data.failed.join(
+            ' et les ',
+          )} enregistrés. La carte reste utilisable ; rouvrez l’onglet pour réessayer.`}
+        />
+      ) : null}
 
       {busy ? (
         <Panel title="Téléchargement" accent={colors.primary}>
@@ -568,7 +587,7 @@ export function MapPanel(props: {
                     .deleteArea(area.id)
                     .then(() => {
                       refreshTiles();
-                      return reload();
+                      return Promise.all([reload(), reloadBytes()]);
                     })
                     .catch(() => undefined);
                 }}
@@ -578,9 +597,9 @@ export function MapPanel(props: {
           ) : null}
         </Panel>
       ))}
-      {data && data.bytes > 0 ? (
+      {bytes !== null && bytes > 0 ? (
         <Text style={text.subtle}>
-          Place occupée par les cartes : {formatBytes(data.bytes)}.
+          Place occupée par les cartes : environ {formatBytes(bytes)}.
         </Text>
       ) : null}
       {hasMap ? null : trackPanel}
