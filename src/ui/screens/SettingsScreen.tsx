@@ -6,6 +6,7 @@ import {
   CircleHelp,
   Bell,
   FileText,
+  GraduationCap,
   Lock,
   Moon,
   Smartphone,
@@ -124,6 +125,14 @@ export function SettingsScreen(props: { onLock: () => void }) {
   return (
     <ScrollView contentContainerStyle={styles.page}>
       {title}
+      <Button
+        variant="primary"
+        icon={GraduationCap}
+        chevron
+        label="Didacticiel"
+        accessibilityLabel="Ouvrir le didacticiel : toutes les fonctions expliquées, pas à pas"
+        onPress={() => navigation.open('tutorial')}
+      />
       <Button
         icon={Users}
         chevron

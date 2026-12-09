@@ -25,7 +25,8 @@ export type Overlay =
   | 'pharmacy'
   | 'mushrooms'
   | 'sync'
-  | 'privacy';
+  | 'privacy'
+  | 'tutorial';
 
 /** Fiche de stock à ouvrir : création dans une catégorie, ou modification. */
 export interface StockFormTarget {
@@ -108,6 +109,7 @@ const OVERLAY_BACK: Record<Overlay, string> = {
   mushrooms: 'Retour aux champignons',
   sync: 'Retour au partage',
   privacy: 'Retour à la confidentialité',
+  tutorial: 'Retour au didacticiel',
 };
 
 /** Libellé du retour vers l'écran précédent (écran secondaire, sinon section). */

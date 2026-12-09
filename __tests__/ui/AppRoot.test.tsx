@@ -4294,4 +4294,41 @@ describe('accueil sans vivres', () => {
     expect(await screen.findByLabelText('Rechercher un article')).toBeTruthy();
     expect(screen.getByLabelText('+ Ajouter : Nourriture')).toBeTruthy();
   });
+  it('ouvre le didacticiel depuis les réglages et mène à l’écran présenté', async () => {
+    const ctx = await existingVault();
+    await render(<AppRoot manager={ctx.manager} content={content} />);
+    await unlockWith(MASTER);
+    await fireEvent.press(await screen.findByLabelText('Réglages'));
+    await fireEvent.press(
+      await screen.findByLabelText(
+        'Ouvrir le didacticiel : toutes les fonctions expliquées, pas à pas',
+      ),
+    );
+    expect(await screen.findByText('Sur le terrain')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByLabelText(
+        'Eau et filtre : Potable, à traiter, compteur du filtre',
+      ),
+    );
+    expect(await screen.findByText('Comment s’en servir')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^Étape 4 : Quand vous utilisez/),
+    ).toBeTruthy();
+
+    // Fonction suivante, puis retour aux tuiles.
+    await fireEvent.press(screen.getByLabelText('Fonction suivante : Animaux'));
+    expect(await screen.findByText(/Un sac de « 12 g »/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Retour au didacticiel'));
+    expect(await screen.findByText('Sécurité et données')).toBeTruthy();
+
+    // Le bouton de la fiche ouvre l'écran concerné.
+    await fireEvent.press(
+      screen.getByLabelText(
+        'Simulateur de crise : Tester votre stock jour par jour',
+      ),
+    );
+    await fireEvent.press(await screen.findByText('Ouvrir le simulateur'));
+    expect(await screen.findByText('Simulateur de crise')).toBeTruthy();
+    expect(screen.getByLabelText('Retour au didacticiel')).toBeTruthy();
+  });
 });
