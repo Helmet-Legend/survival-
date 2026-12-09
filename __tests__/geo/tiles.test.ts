@@ -79,7 +79,17 @@ describe('cartes hors ligne', () => {
       Math.floor(p.y / 256),
     );
     expect(found).toMatchObject({ up: 2, data: 'data:image/png;base64,AAAA' });
-    expect(await store.storedBytes()).toBeGreaterThan(0);
+    // Estimation (tuiles × taille moyenne) : exacte pour des tuiles égales.
+    expect(await store.storedBytes()).toBe(
+      Math.round(
+        (progress.total * 'data:image/png;base64,AAAA'.length * 3) / 4,
+      ),
+    );
+  });
+
+  it('ne compte aucune place sans tuile', async () => {
+    const { store } = await freshStore();
+    expect(await store.storedBytes()).toBe(0);
   });
 
   it('s’arrête sans réseau', async () => {

@@ -329,14 +329,30 @@ export class MapTileStore {
     await this.db.execute('DELETE FROM map_areas WHERE id = ?', [id]);
   }
 
-  /** Place occupée par toutes les tuiles (données décodées), en octets. */
+  /**
+   * Place occupée par les tuiles (données décodées), en octets : nombre de
+   * tuiles × taille moyenne d'un échantillon. Lire toutes les tuiles
+   * (`sum(length(data))`) déchiffre toute la carte : des minutes sur
+   * téléphone pour une zone de 100 km.
+   */
   async storedBytes(): Promise<number> {
     const { rows } = await this.db.execute(
-      'SELECT coalesce(sum(length(data)), 0) AS n FROM map_tiles',
+      'SELECT count(*) AS n FROM map_tiles',
     );
-    return Math.round((Number(rows[0].n) * 3) / 4);
+    const count = Number(rows[0].n);
+    if (count === 0) {
+      return 0;
+    }
+    const sample = await this.db.execute(
+      `SELECT coalesce(avg(length(data)), 0) AS size
+         FROM (SELECT data FROM map_tiles LIMIT ${STORED_SAMPLE})`,
+    );
+    return Math.round((count * Number(sample.rows[0].size) * 3) / 4);
   }
 }
+
+/** Tuiles lues pour estimer la place occupée. */
+const STORED_SAMPLE = 64;
 
 // --- Téléchargement ---------------------------------------------------------
 
