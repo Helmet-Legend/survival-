@@ -12,39 +12,39 @@ Textes prêts à coller. Langue principale : français (France).
 
 > Inventaire de survie chiffré et hors ligne : stocks, péremptions, plan familial
 
-**Description complète** :
+**Description complète** (4 000 caractères max) :
 
 > Fenrir tient l'inventaire de vos réserves d'urgence et vous dit, chiffres à l'appui, combien de jours votre foyer peut tenir. Tout fonctionne sans réseau et reste chiffré sur votre téléphone : pas de compte, pas de serveur, pas de publicité.
 >
 > **VOS STOCKS, CLAIREMENT**
-> • Fiches adaptées à chaque catégorie : eau, nourriture, santé et médicaments, hygiène, énergie et éclairage, matériel, documents.
-> • Eau comptée en bidons : contenants pleins et entamés, retrait d'un geste, « Annuler » en cas d'erreur.
-> • Dates de péremption, lots et quantités, historique des mouvements.
-> • Scanner de codes-barres et des carrés Data Matrix des boîtes de médicaments (reconnus sans réseau).
-> • Scanner de documents : pages nettes et redressées, jusqu'à 30 par document, gardées dans le coffre chiffré.
-> • Sacs d'évacuation : contenu, péremptions et autonomie de chaque sac.
-> • Boîtes de rangement : l'inventaire de chaque boîte fermée, fait à partir du stock, avec une étiquette QR numérotée ; en la scannant, Fenrir affiche son contenu et sa prochaine péremption.
+> • Fiches adaptées à chaque catégorie : eau, nourriture, santé, hygiène, animaux, énergie, matériel, outils, documents.
+> • Eau en clair : potable, à filtrer (pluie, cuve) et ce que vos filtres peuvent encore filtrer, avec un compteur qui prévient quand changer le filtre.
+> • Dates, lots et quantités ; date de préférence (DDM) et date limite (DLC) distinguées ; retrait d'un geste, « Annuler » en cas d'erreur.
+> • Scanner de codes-barres en série : tout ajouter d'un coup, contenance lue sur l'étiquette, médicaments reconnus sans réseau.
+> • Boîtes de rangement avec étiquette QR, sacs d'évacuation, documents et PDF gardés dans le coffre chiffré.
+> • Animaux : ration, nourriture et eau comptées à part.
 > • Volet armes et munitions facultatif, pour l'inventaire de ce que vous détenez légalement.
 >
 > **COMBIEN DE TEMPS TENEZ-VOUS ?**
-> • Autonomie en eau, calories et énergie selon la composition du foyer (adultes, enfants, bébés), avec les hypothèses de calcul visibles et modifiables.
-> • Indice de préparation expliqué, listes de contrôle par paliers (2, 3, 7 et 10 jours) et plan d’action.
-> • Simulateur de crise : coupure de courant ou d’eau, confinement, évacuation.
+> • Autonomie en jours (eau, vivres, énergie) selon votre foyer, hypothèses visibles et modifiables.
+> • Indice de préparation, listes par paliers et plan d'action.
+> • Plan d'achats mois par mois, avec prix et budget.
+> • Pharmacie familiale : quantités à stocker selon le foyer et la durée.
+> • Simulateur de crise jour par jour : coupure de courant ou d'eau, confinement, évacuation.
 > • Rappels de péremption au texte neutre.
 >
 > **QUAND IL FAUT AGIR**
-> • Écran Urgence, ouvert sans code depuis l'écran de verrouillage : position GPS, envoi de votre position par SMS, numéros utiles.
+> • Écran Urgence, ouvert sans code depuis l'écran de verrouillage : numéros utiles, signal SOS lumineux, position GPS envoyée par SMS.
 > • Plan familial : contacts, points de regroupement, itinéraires, plan de communication.
-> • Cartes hors ligne (IGN), boussole et points de repère.
-> • Guide pratique hors ligne en 10 familles : eau, alimentation, santé, énergie, habitat, évacuation, gestion de crise…
-> • Mode lumière rouge pour préserver la vision de nuit.
-> • Bulles d'aide à la première ouverture de chaque écran.
-> • Alertes facultatives : vigilance météo, rappels de produits, ruptures de médicaments, séismes, restrictions d'eau, signal gaz, carburants.
+> • Cartes hors ligne (IGN) jusqu'à 100 km, points de repère (eau, cueillette, abris), trajet enregistré et retour au départ, import GPX, boussole.
+> • Guide pratique hors ligne, fiches réflexes, plantes utiles et 40 champignons en photos ; « Mes fiches » pour vos propres textes, photos et PDF.
+> • Alertes facultatives : vigilance météo, rappels de produits, ruptures de médicaments, séismes, restrictions d'eau, gaz, carburants.
+> • Didacticiel complet dans les Réglages, bulles d'aide, mode lumière rouge pour la nuit.
 >
 > **VIE PRIVÉE ET SÉCURITÉ**
 > • Base de données chiffrée (AES-256), ouverte par votre code maître.
 > • Code de contrainte : un second code ouvre un coffre factice, si l'on vous force à ouvrir l'application.
-> • Verrouillage après 40 secondes hors de l'application, captures d'écran bloquées.
+> • Verrouillage automatique hors de l'application (40 secondes par défaut), captures d'écran bloquées.
 > • Sauvegarde chiffrée dans le fichier de votre choix.
 > • Partage du foyer : deux téléphones se synchronisent directement sur le Wi-Fi, chiffré de bout en bout, sans internet ni serveur.
 >

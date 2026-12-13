@@ -53,6 +53,8 @@ import {
   nativeScreenCapture,
   type ScreenCaptureSetting,
 } from '../device/screenCapture';
+import { nativeLanguageStore, type LanguageStore } from '../device/language';
+import { useLang } from '../i18n';
 import { syncReminders, type ReminderScheduler } from '../resilience/reminders';
 import {
   isAwayForPhoto,
@@ -157,6 +159,8 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
   photoSource?: PhotoSource;
   /** Réglage des captures d'écran ; le module natif Android par défaut. */
   screenCapture?: ScreenCaptureSetting;
+  /** Langue de l'interface gardée hors du coffre ; le module natif par défaut. */
+  languageStore?: LanguageStore;
   /** Rappels de péremption ; le module natif Android par défaut. */
   reminders?: ReminderScheduler;
   /** Position GPS ; le module natif Android par défaut. */
@@ -189,6 +193,11 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
   const [screenCapture] = useState(
     () => props.screenCapture ?? nativeScreenCapture(),
   );
+  const [language] = useState(
+    () => props.languageStore ?? nativeLanguageStore(),
+  );
+  // Changer de langue redessine tout l'écran (voir src/i18n).
+  const lang = useLang();
   const [reminders] = useState(() => props.reminders ?? nativeReminders());
   const [files] = useState(() => props.files ?? nativeFiles());
   const [location] = useState(() => props.location ?? nativeLocation());
@@ -264,6 +273,7 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
       boxes: new BoxRepository(db),
       photoSource,
       screenCapture,
+      language,
       reminders,
       files,
       location,
@@ -685,7 +695,7 @@ export function AppRoot<TDb extends VaultDatabase>(props: {
       {updater && phase.kind !== 'loading' ? (
         <UpdateBanner updater={updater} />
       ) : null}
-      {body}
+      <React.Fragment key={lang}>{body}</React.Fragment>
       {redLightOn && RED_LIGHT_SUPPORTED ? (
         <>
           <View pointerEvents="none" style={styles.grayLayer} />

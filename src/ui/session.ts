@@ -15,6 +15,7 @@ import type { TorchSignal } from '../device/torch';
 import type { LocationSource } from '../device/location';
 import type { MapTileStore, TileFetch } from '../geo/tiles';
 import type { WaypointRepository } from '../geo/waypoints';
+import type { LanguageStore } from '../device/language';
 import type { ScreenCaptureSetting } from '../device/screenCapture';
 import type { Argon2Params } from '../crypto/params';
 import type { Argon2Engine, RandomSource } from '../crypto/types';
@@ -40,6 +41,8 @@ export interface Session {
   photoSource: PhotoSource;
   /** Autorisation des captures d'écran (indisponible hors Android). */
   screenCapture: ScreenCaptureSetting;
+  /** Langue de l'interface, gardée hors du coffre. */
+  language: LanguageStore;
   /** Rappels de péremption du téléphone (indisponibles hors Android). */
   reminders: ReminderScheduler;
   /** Position GPS à la demande (écrans Urgence et Position). */

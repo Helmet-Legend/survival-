@@ -47,6 +47,7 @@ import { useLoader } from '../useLoader';
 import { LOCK_DELAYS, lockDelayLabel } from '../callGrace';
 import { loadLockDelay, saveLockDelay } from '../lockDelay';
 import { BackupPanel } from './BackupPanel';
+import { LanguageRow } from './LanguageRow';
 
 export function SettingsScreen(props: { onLock: () => void }) {
   const { db, screenCapture, reminders } = useSession();
@@ -154,6 +155,7 @@ export function SettingsScreen(props: { onLock: () => void }) {
         accessibilityLabel="Ouvrir le partage du foyer avec un autre téléphone"
         onPress={() => navigation.open('sync')}
       />
+      <LanguageRow />
 
       <Panel
         title="Rappels de péremption"

@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SqlDatabase } from '../db/types';
 import type { Overlay, Tab } from './navigation';
 import { colors, radius, space, text } from './theme';
+import { tr } from '../i18n';
 
 export type HelpId =
   | 'home'
@@ -139,7 +140,8 @@ export function HelpBubble({ id }: { id: HelpId }) {
   }
   // Courte par défaut : une phrase, le reste à la demande. L'écran reste
   // visible dessous.
-  const { short, rest } = helpSummary(HELP_TIPS[id]);
+  // Traduite avant d'être coupée : la première phrase change de longueur.
+  const { short, rest } = helpSummary(tr(HELP_TIPS[id]));
   return (
     <View
       style={styles.bubble}

@@ -35,6 +35,7 @@ import { randomBytes } from 'crypto';
 
 import { prepareDatabase } from '../../src/db/connection';
 import { hostInvite } from '../../src/sync';
+import { setLang } from '../../src/i18n';
 import { AppRoot } from '../../src/ui/AppRoot';
 import { pressBack } from '../../src/ui/useBackHandler';
 import * as QrModule from '../../src/ui/components/QrCode';
@@ -4330,5 +4331,36 @@ describe('accueil sans vivres', () => {
     await fireEvent.press(await screen.findByText('Ouvrir le simulateur'));
     expect(await screen.findByText('Simulateur de crise')).toBeTruthy();
     expect(screen.getByLabelText('Retour au didacticiel')).toBeTruthy();
+  });
+});
+
+describe('langue', () => {
+  afterEach(() => setLang('fr'));
+
+  it('passe en anglais depuis les Réglages et garde le choix', async () => {
+    const { manager } = await existingVault();
+    const saved: string[] = [];
+    await render(
+      <AppRoot
+        manager={manager}
+        content={content}
+        languageStore={{
+          load: async () => 'fr',
+          save: async lang => {
+            saved.push(lang);
+          },
+        }}
+      />,
+    );
+    await unlockWith(MASTER);
+    await fireEvent.press(screen.getByLabelText('Réglages'));
+    await fireEvent.press(await screen.findByLabelText('English'));
+    expect(await screen.findByText('Language')).toBeTruthy();
+    expect(screen.getByText('Lock now')).toBeTruthy();
+    expect(saved).toEqual(['en']);
+
+    await fireEvent.press(screen.getByLabelText('Français'));
+    expect(await screen.findByText('Langue')).toBeTruthy();
+    expect(saved).toEqual(['en', 'fr']);
   });
 });

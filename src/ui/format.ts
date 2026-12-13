@@ -1,5 +1,6 @@
 /** Formats d'affichage partagés par les écrans. */
 
+import { getLang } from '../i18n';
 import type { WeaponKind } from '../inventory/armoryRepository';
 import type { ItemCategory, ItemUnit } from '../inventory/types';
 import type { ExpiryBucket } from '../resilience/resilienceCalculator';
@@ -132,13 +133,18 @@ export function formatNumber(value: number, decimals = 1): string {
   const factor = 10 ** decimals;
   const rounded = Math.round(value * factor) / factor;
   const [intPart, decPart] = Math.abs(rounded).toString().split('.');
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return `${rounded < 0 ? '−' : ''}${grouped}${decPart ? `,${decPart}` : ''}`;
+  // En anglais : « 1,500.5 » au lieu de « 1 500,5 ».
+  const en = getLang() === 'en';
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : ' ');
+  const decimal = decPart ? `${en ? '.' : ','}${decPart}` : '';
+  return `${rounded < 0 ? '−' : ''}${grouped}${decimal}`;
 }
 
 /** Montant en euros : « 12,5 € ». */
 export function formatEuros(value: number): string {
-  return `${formatNumber(value, 2)} €`;
+  return getLang() === 'en'
+    ? `€${formatNumber(value, 2)}`
+    : `${formatNumber(value, 2)} €`;
 }
 
 export function formatRelativeDays(days: number): string {

@@ -47,6 +47,27 @@ class ResiliosScreen: NSObject {
     resolve(allowed)
   }
 
+  private static let languageKey = "fenrir_language"
+
+  /** Langue choisie (« fr », « en » ou nil) et langue du téléphone. */
+  @objc func getLanguage(
+    _ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    let saved = UserDefaults.standard.string(forKey: ResiliosScreen.languageKey)
+    resolve([
+      "saved": saved.map { $0 as Any } ?? NSNull(),
+      "system": Locale.preferredLanguages.first ?? "fr",
+    ])
+  }
+
+  @objc func setLanguage(
+    _ lang: String, resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter reject: @escaping RCTPromiseRejectBlock
+  ) {
+    UserDefaults.standard.set(lang, forKey: ResiliosScreen.languageKey)
+    resolve(lang)
+  }
+
   @objc private func hide() {
     DispatchQueue.main.async { ResiliosScreen.cover(true) }
   }

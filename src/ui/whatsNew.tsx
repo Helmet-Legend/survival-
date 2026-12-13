@@ -28,6 +28,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: 14,
+    title: 'Version anglaise',
+    items: [
+      'Réglages › Langue : Fenrir s’affiche en français ou en anglais. Au premier lancement, il suit la langue du téléphone.',
+    ],
+  },
+  {
     id: 13,
     title: 'Didacticiel',
     items: [
