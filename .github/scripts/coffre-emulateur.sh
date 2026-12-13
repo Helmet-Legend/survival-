@@ -13,15 +13,17 @@ PIN=482915
 
 # Élément de l'écran par son texte ou sa description d'accessibilité
 # (insensible à la casse) ; renvoie « x y » de son centre, ou rien.
+# « Français||English » : l'un ou l'autre (l'application suit la langue
+# du téléphone virtuel au premier lancement).
 find_node() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1 || return 0
   python3 - "$1" <<'EOF'
 import re, sys, xml.etree.ElementTree as ET
-want = sys.argv[1].lower()
+wants = [w.strip().lower() for w in sys.argv[1].split('||')]
 for node in ET.parse('ui.xml').iter('node'):
     label = (node.get('content-desc') or '') + '|' + (node.get('text') or '')
-    if want in [part.strip().lower() for part in label.split('|')]:
+    if any(w in [part.strip().lower() for part in label.split('|')] for w in wants):
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
@@ -58,9 +60,9 @@ wait_for() {
 
 type_pin() {
   for digit in $(echo "$PIN" | grep -o .); do
-    tap "Chiffre $digit"
+    tap "Chiffre $digit||Digit $digit"
   done
-  tap "Valider"
+  tap "Valider||Confirm"
 }
 
 echo "— Création du coffre par l'interface"
@@ -73,11 +75,11 @@ for label in "Don’t allow" "Don't allow" "Ne pas autoriser"; do
     sleep 1
   fi
 done
-tap "Choisir mon code"
+tap "Choisir mon code||Choose my code"
 type_pin
 type_pin
-tap "Plus tard"
-wait_for "Autonomie du foyer"
+tap "Plus tard||Later"
+wait_for "Autonomie du foyer||Household autonomy"
 echo "Coffre créé, accueil affiché."
 
 echo "— Chiffrement des bases sur le disque"
@@ -114,7 +116,7 @@ adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null
 type_pin
 # Bulle d'aide de l'accueil (coffre neuf) : à 200 %, elle occupe l'écran ;
 # son bouton « Compris » doit rester atteignable.
-tap "Compris : fermer l’aide"
-wait_for "Autonomie du foyer"
+tap "Compris : fermer l’aide||Got it: close help"
+wait_for "Autonomie du foyer||Household autonomy"
 adb shell settings put system font_scale 1.0
 echo "Déverrouillage et accueil utilisables avec le texte à 200 %."

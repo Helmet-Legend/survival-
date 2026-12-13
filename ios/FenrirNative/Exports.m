@@ -9,6 +9,11 @@ RCT_EXTERN_METHOD(isCaptureAllowed:(RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(setCaptureAllowed:(BOOL)allowed
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(getLanguage:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(setLanguage:(NSString *)lang
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
 @end
 
 @interface RCT_EXTERN_MODULE(ResiliosReminders, NSObject)

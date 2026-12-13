@@ -5,6 +5,8 @@ module.exports = {
   // lucide-react-native expose du .mjs à la condition « react-native » :
   // Jest utilise sa version CommonJS, identique.
   moduleNameMapper: {
+    // Moteur JSX traduisant les textes (babel.config.js).
+    '^fenrir-i18n/(.*)$': '<rootDir>/src/i18n/$1',
     '^lucide-react-native$':
       '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
   },

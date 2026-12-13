@@ -7,6 +7,7 @@
  * Limite : le téléphone met l'application en pause hors de l'écran ; la
  * trace reprend au retour dans Fenrir (un segment droit couvre le trou).
  */
+import { getLocale } from '../i18n';
 import { useEffect, useState } from 'react';
 
 import type { LocationSource, Position } from '../device/location';
@@ -55,11 +56,11 @@ export function recorderState(): RecorderState {
 
 /** Nom proposé : « Trajet du 2 déc. à 14:05 ». */
 export function defaultTrackName(now = new Date()): string {
-  const day = now.toLocaleDateString('fr-FR', {
+  const day = now.toLocaleDateString(getLocale(), {
     day: 'numeric',
     month: 'short',
   });
-  const time = now.toLocaleTimeString('fr-FR', {
+  const time = now.toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit',
   });

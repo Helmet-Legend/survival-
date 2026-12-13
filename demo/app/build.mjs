@@ -22,9 +22,11 @@ const result = await build({
   write: false,
   legalComments: 'none',
   jsx: 'automatic',
+  jsxImportSource: 'fenrir-i18n',
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.js'],
   mainFields: ['browser', 'module', 'main'],
   alias: {
+    'fenrir-i18n': resolve(root, 'src/i18n'),
     'react-native': 'react-native-web',
     '@react-native/assets-registry/registry': resolve(
       here,

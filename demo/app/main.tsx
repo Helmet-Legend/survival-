@@ -10,6 +10,7 @@ import { systemRandom } from '../../src/crypto/native/random';
 import { VaultKeyManager } from '../../src/crypto/VaultKeyManager';
 import { seedDecoyInventory } from '../../src/inventory';
 import type { LocalNetwork } from '../../src/device/net';
+import { setLang } from '../../src/i18n';
 import { AppRoot } from '../../src/ui/AppRoot';
 import { colors } from '../../src/ui/theme';
 import { createVault, type VaultContent } from '../../src/vault';
@@ -70,10 +71,18 @@ async function start() {
   function App() {
     return (
       <SafeAreaProvider style={styles.root}>
-        <AppRoot manager={manager} content={content} network={demoNetwork} />
+        <AppRoot
+          manager={manager}
+          content={content}
+          network={demoNetwork}
+          languageStore={demoLanguage}
+        />
       </SafeAreaProvider>
     );
   }
+  // Langue de l'aperçu : français, ou « ?lang=en » dans l'adresse.
+  const initial = new URLSearchParams(window.location.search).get('lang');
+  setLang(initial === 'en' ? 'en' : 'fr');
   AppRegistry.registerComponent('ResiliOS', () => App);
   AppRegistry.runApplication('ResiliOS', {
     // react-native-web attend un élément DOM ; les types de React Native, un RootTag.
@@ -81,6 +90,14 @@ async function start() {
     initialProps: {},
   });
 }
+
+let demoLang: 'fr' | 'en' = 'fr';
+const demoLanguage = {
+  load: async () => demoLang,
+  save: async (lang: 'fr' | 'en') => {
+    demoLang = lang;
+  },
+};
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
