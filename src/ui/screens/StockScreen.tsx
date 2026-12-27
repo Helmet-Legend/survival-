@@ -1988,10 +1988,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.card,
-    overflow: 'hidden',
+    // Pas d'overflow: 'hidden' ici : sous Android, ce découpage arrondi
+    // laissait des lignes non dessinées (vides) dans les longues listes.
   },
   itemOpen: { borderColor: colors.borderActive },
-  stripe: { width: 4 },
+  stripe: {
+    width: 4,
+    borderTopLeftRadius: radius.card - 1,
+    borderBottomLeftRadius: radius.card - 1,
+  },
   itemBody: { flex: 1, minWidth: 0 },
   itemHead: {
     flexDirection: 'row',
